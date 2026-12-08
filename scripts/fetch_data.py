@@ -82,11 +82,17 @@ def annual_metrics(ticker):
                 years = len(rev) - 1
                 out["revCagr"] = num((rev.iloc[-1] / rev.iloc[0]) ** (1 / years) - 1)
                 out["revCagrYears"] = years
-        shares = _row(stmt, "Diluted Average Shares", "Basic Average Shares", "DilutedAverageShares", "BasicAverageShares")
-        if shares is None:
-            _debug(f"{ticker.ticker}: Aktien-Zeilen {[i for i in stmt.index if re.search('share|eps', str(i), re.I)]}")
-        elif len(shares.dropna()) < 2:
-            _debug(f"{ticker.ticker}: Aktien-Werte {list(shares.items())}")
+        shares = _row(stmt, "Diluted Average Shares", "Basic Average Shares")
+        if shares is None or len(shares[shares > 0]) < 2:
+            # Erfolgsrechnung enthält bei Yahoo oft keine Aktienzahl mehr: aus der Bilanz nehmen
+            try:
+                bs = ticker.balance_sheet
+                shares = _row(bs, "Ordinary Shares Number", "Share Issued") if bs is not None and not bs.empty else None
+                if shares is None:
+                    _debug(f"{ticker.ticker}: Bilanz-Zeilen {[i for i in (bs.index if bs is not None else []) if re.search('share', str(i), re.I)]}")
+            except Exception as exc:  # noqa: BLE001
+                _debug(f"{ticker.ticker}: Bilanz {type(exc).__name__}: {exc}")
+                shares = None
         if shares is not None:
             shares = shares[shares > 0]
             if len(shares) >= 2:
