@@ -82,7 +82,11 @@ def annual_metrics(ticker):
                 years = len(rev) - 1
                 out["revCagr"] = num((rev.iloc[-1] / rev.iloc[0]) ** (1 / years) - 1)
                 out["revCagrYears"] = years
-        shares = _row(stmt, "Diluted Average Shares", "Basic Average Shares")
+        shares = _row(stmt, "Diluted Average Shares", "Basic Average Shares", "DilutedAverageShares", "BasicAverageShares")
+        if shares is None:
+            _debug(f"{ticker.ticker}: Aktien-Zeilen {[i for i in stmt.index if re.search('share|eps', str(i), re.I)]}")
+        elif len(shares.dropna()) < 2:
+            _debug(f"{ticker.ticker}: Aktien-Werte {list(shares.items())}")
         if shares is not None:
             shares = shares[shares > 0]
             if len(shares) >= 2:
