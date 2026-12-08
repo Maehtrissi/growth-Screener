@@ -685,7 +685,7 @@ function fairCell(s) {
   const f = fairValue(s);
   if (!f.ok) return '<span class="na">–</span>';
   const up = f.upside * 100;
-  return `<span class="fair ${f.status}" title="Fairer Wert ${n1(f.low)}–${n1(f.high)} (Mitte ${n1(f.mid)})">${FAIR_LABEL[f.status]}</span><small class="fairpct"> ${up > 0 ? "+" : ""}${n0(up)}%</small>${f.cyclical ? '<small title="Zykliker: Bewertung mit Vorsicht" style="color:#9a5b00"> ⚠</small>' : ""}`;
+  return `<span class="fair ${f.status}" title="Fairer Wert ${n1(f.low)}–${n1(f.high)} (Mitte ${n1(f.mid)})">${FAIR_LABEL[f.status]}</span><small class="fairpct"> ${up > 0 ? "+" : ""}${n0(up)}%</small>${(f.cyclical || f.upside > 0.8) ? `<small title="${f.cyclical ? "Zykliker" : "Sehr grosser Abstand"}: Bewertung mit Vorsicht" style="color:#9a5b00"> ⚠</small>` : ""}`;
 }
 
 function fairSection(s) {
@@ -709,6 +709,8 @@ function fairSection(s) {
     <div class="fairlist">${f.methods.map(m => `<div class="${f.used.has(m.key) ? "" : "off"}"><div><span>${esc(m.label)}</span><b>${n1(m.value)} ${cur}</b></div><p>${esc(m.text)}${f.used.has(m.key) ? "" : " Weicht stark von den anderen Methoden ab und wird nicht mitgezählt."}</p></div>`).join("")}
       ${s.targetPrice ? `<div class="ref"><div><span>Kursziel der Analysten (nur zum Vergleich)</span><b>${n1(s.targetPrice)} ${cur}</b></div><p>Durchschnitt der Bankanalysten. Oft eher zu optimistisch.</p></div>` : ""}
     </div>
+    ${f.upside > 0.8 ? `<p class="sub" style="color:#9a5b00"><b>⚠ Sehr grosser Abstand (+${n0(f.upside * 100)} %):</b> Wenn die Modelle eine Aktie extrem billig finden, hat der Markt oft einen Grund, z. B. Staatseinfluss, hohe Schulden, ein Rechtsfall oder Gewinne auf einem Zyklus-Hoch. Genauer hinschauen.</p>` : ""}
+    ${f.used.size === 2 ? '<p class="sub">Nur 2 Methoden verfügbar, die Spanne ist deshalb unsicherer.</p>' : ""}
     <p class="sub">Unterbewertet heisst: Kurs mehr als 15 % unter dem fairen Wert. Viele Investoren kaufen erst mit 20–30 % Sicherheitsmarge.${f.cyclical ? " <b style='color:#9a5b00'>⚠ Zykliker:</b> Die Gewinne sind gerade aussergewöhnlich hoch, deshalb wirkt die Aktie billiger, als sie ist. Beim Cashflow-Modell ist das Wachstum auf 3 % begrenzt." : ""} Keine Anlageempfehlung.</p>`;
 }
 
