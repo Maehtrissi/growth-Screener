@@ -94,6 +94,10 @@ tr.detail td{background:#fbfcfc;font-family:Inter,sans-serif;white-space:normal;
 .eitem{border-top:1px solid var(--line);padding:7px 0}
 .eitem div{display:flex;justify-content:space-between;gap:8px;font-size:13px}.eitem b{font-family:var(--mono);font-weight:500}
 .eitem p{margin:2px 0 0;color:var(--muted);font-size:12px;line-height:1.4}
+.tbadge{display:inline-block;font-size:12px;padding:2px 8px;border-radius:999px;margin:2px 4px 2px 0;border:1px solid var(--c,#c5cdca);color:var(--c,#5b6b67);background:#fff;white-space:nowrap}
+.tbadge.full{background:var(--c);color:#fff;border-color:var(--c)}
+.tbadge.none{color:var(--muted);border-style:dashed}
+.tbadge.warn{color:#9a5b00;border-color:#e0a100;background:#fff7e0}
 .links{margin-top:14px;display:flex;gap:14px}
 .links a{color:var(--accent)}
 .empty{padding:40px;text-align:center;color:var(--muted)}
@@ -185,6 +189,7 @@ code{font-family:var(--mono);font-size:12px;background:var(--bg);padding:1px 4px
         <div class="tablewrap flat"><table class="pf"><thead id="pfHead"></thead><tbody id="pfBody"></tbody></table></div>
       </div>
       <div class="side">
+        <div class="panel"><h2>Wofür dein Portfolio steht</h2><div id="pfTypes"></div></div>
         <div class="panel"><h2>Sektoren</h2><div id="pfSectors"></div></div>
         <div class="panel"><h2>Länder</h2><div id="pfCountries"></div></div>
         <div class="panel">
@@ -386,11 +391,11 @@ function passes(s) {
 }
 
 // true = erfüllt, false = nicht erfüllt, null = Wert fehlt
-function filterResult(s, f) {
+function filterResult(s, f, threshold) {
   const v = val(s, f.key);
   if (v == null) return null;
   if (f.op === "bool") return v === true;
-  const t = state.values[f.key];
+  const t = threshold ?? state.values[f.key];
   const lim = f.unit === "%" ? t / 100 : t;
   if (f.op === "min") return v >= lim;
   if (f.key === "peg" || f.key === "forwardPe" || f.key === "evSales") return v > 0 && v <= lim;
@@ -685,7 +690,8 @@ function renderProfile(s) {
     <div class="phead">
       <div><h3>${esc(s.name)} <small>${esc(s.symbol)}</small></h3>
         <p class="sub">${esc(s.sector)} · ${esc(s.industry)} · ${esc(s.country)} · ${fmt(s.price, "price", s)} · Börsenwert ${fmt(s.marketCapUsd, "cap")} USD</p>
-        <p class="verdict">${esc(verdict(cats, total ?? 0))}</p></div>
+        <p class="verdict">${esc(verdict(cats, total ?? 0))}</p>
+        <div style="margin-top:8px">Passt zu: ${typeBadges(s)}</div></div>
       <div class="total" style="border-color:${barColor(total)}"><b>${total ?? "–"}</b><span>Gesamt</span></div>
     </div>
     <div class="pcols">
@@ -708,6 +714,52 @@ function renderProfile(s) {
       <a href="https://www.tradingview.com/search/?query=${encodeURIComponent(s.symbol.split(".")[0])}" target="_blank" rel="noopener">TradingView</a>
     </div>
   </div>`;
+}
+
+
+// ---------- Wofür eignet sich eine Aktie? ----------
+const TYPES = [
+  {label: "Growth", presets: ["Growth Standard", "Growth locker", "Qualitäts-Growth"], color: "#00685f"},
+  {label: "Small-Cap", presets: ["Small-Cap Growth", "Small-Cap Qualität"], color: "#3c7dd9"},
+  {label: "Momentum", presets: ["Momentum"], color: "#8a5cd1"},
+  {label: "Dividende", presets: ["Dividende", "Dividende + Wachstum"], color: "#c98a12"},
+  {label: "Value", presets: ["Value"], color: "#a3562b"},
+  {label: "Defensiv", presets: ["Defensiv"], color: "#5f6b68"},
+];
+const FILTER_BY_KEY = Object.fromEntries(FILTERS.map(f => [f.key, f]));
+
+// Anteil der Regeln einer Vorlage, die die Aktie erfüllt (fehlende Werte zählen als nicht erfüllt)
+function presetMatch(stock, name) {
+  const p = PRESETS[name];
+  const checks = [];
+  if (p._minCap) checks.push((stock.marketCapUsd ?? 0) >= p._minCap * 1e9);
+  for (const [k, t] of Object.entries(p)) {
+    if (k.startsWith("_") || !FILTER_BY_KEY[k]) continue;
+    checks.push(filterResult(stock, FILTER_BY_KEY[k], t) === true);
+  }
+  return checks.length ? checks.filter(Boolean).length / checks.length : 0;
+}
+function stockTypes(stock) {
+  return TYPES.map(t => {
+    const best = t.presets.map(n => ({n, m: presetMatch(stock, n)})).sort((a, b) => b.m - a.m)[0];
+    return {...t, match: best.m, preset: best.n};
+  }).sort((a, b) => b.match - a.match);
+}
+function typeBadges(stock) {
+  const types = stockTypes(stock);
+  const full = types.filter(t => t.match >= 0.999);
+  const near = types.filter(t => t.match >= 0.75 && t.match < 0.999).slice(0, 2);
+  const badge = (t, strong) => `<span class="tbadge ${strong ? "full" : ""}" style="--c:${t.color}" title="${esc(t.preset)}: ${Math.round(t.match * 100)} % der Regeln erfüllt">${strong ? "✓ " : ""}${esc(t.label)}${strong ? "" : ` ${Math.round(t.match * 100)}%`}</span>`;
+  // Starkes Quartal, aber kaum Wachstum über Jahre: typisch für Rohstoffe, Energie, Schifffahrt
+  const cyclical = stock.revGrowthQ != null && stock.revCagr != null && stock.revGrowthQ >= 0.3 && stock.revCagr < 0.08;
+  const warn = cyclical ? `<span class="tbadge warn" title="Das Wachstum im letzten Quartal (${Math.round(stock.revGrowthQ * 100)} %) ist viel höher als über mehrere Jahre (${Math.round(stock.revCagr * 100)} % pro Jahr). Das deutet auf einen Zykliker hin: Preise oder Frachtraten sind gerade hoch, das kann schnell drehen.">⚠ Zyklisch</span>` : "";
+  if (full.length) return full.map(t => badge(t, true)).join("") + near.slice(0, 1).map(t => badge(t, false)).join("") + warn;
+  if (near.length) return near.map(t => badge(t, false)).join("") + warn;
+  return `<span class="tbadge none">keine klare Rolle</span>` + warn;
+}
+function primaryType(stock) {
+  const t = stockTypes(stock)[0];
+  return t.match >= 0.75 ? t.label : "Keine klare Rolle";
 }
 
 // ---------- Portfolio ----------
@@ -778,7 +830,7 @@ function renderPortfolio() {
     $("pfCards").innerHTML = "";
     $("pfHead").innerHTML = "";
     $("pfBody").innerHTML = `<tr><td class="empty">Noch kein Portfolio. Gib rechts deine Positionen ein${PRIVATE_KEY ? "" : " oder entsperre die Seite mit deinem Passwort"}.</td></tr>`;
-    $("pfSectors").innerHTML = $("pfCountries").innerHTML = '<p class="sub">–</p>';
+    $("pfSectors").innerHTML = $("pfCountries").innerHTML = $("pfTypes").innerHTML = '<p class="sub">–</p>';
     return;
   }
   const {rows, active, total} = evaluatePortfolio();
@@ -796,7 +848,7 @@ function renderPortfolio() {
     <div class="card"><span>Erfüllt alle Filter</span><b>${(green / total * 100).toFixed(0)}%</b><small>Anteil am Wert, ${rows.filter(r => r.light === "g").length} Positionen</small></div>
     <div class="card"><span>Nicht bewertbar</span><b>${unrated.length}</b><small>${(unrated.reduce((a, r) => a + r.value, 0) / total * 100).toFixed(0)}% des Werts (ETF, Krypto, Index)</small></div>`;
 
-  $("pfHead").innerHTML = `<tr><th>Ampel</th><th>Position</th><th>Anteil</th><th>Score</th><th>G/V</th>${active.map(f => `<th title="${esc(f.help)}">${esc(f.label)}</th>`).join("")}</tr>`;
+  $("pfHead").innerHTML = `<tr><th>Ampel</th><th>Position</th><th>Anteil</th><th>Score</th><th>G/V</th><th style="text-align:left">Passt zu</th>${active.map(f => `<th title="${esc(f.help)}">${esc(f.label)}</th>`).join("")}</tr>`;
   $("pfBody").innerHTML = rows.map(r => {
     const name = r.stock ? r.stock.name : (r.name || "");
     const pnl = r.pnlPercent != null ? fmt(r.pnlPercent / 100, "pct") : '<span class="na">–</span>';
@@ -809,7 +861,8 @@ function renderPortfolio() {
     return `<tr class="${r.stock ? "pfrow" : ""}" ${r.stock ? `data-pf="${esc(r.stock.symbol)}"` : ""}>
       <td><span class="dot ${r.light}"></span></td>
       <td class="name"><b>${esc(r.etoroSymbol || r.symbol)}</b><small>${esc(name)}</small></td>
-      <td>${(r.weight * 100).toFixed(1)}%</td><td>${sc}</td><td>${pnl}</td>${checks}</tr>`;
+      <td>${(r.weight * 100).toFixed(1)}%</td><td>${sc}</td><td>${pnl}</td>
+      <td style="text-align:left;font-family:Inter;white-space:normal;min-width:270px">${r.stock ? typeBadges(r.stock) : '<span class="tbadge none">nicht bewertbar</span>'}</td>${checks}</tr>`;
   }).join("");
 
   const sectors = new Map(), countries = new Map();
@@ -818,6 +871,12 @@ function renderPortfolio() {
     sectors.set(sk, (sectors.get(sk) || 0) + r.value);
     countries.set(ck, (countries.get(ck) || 0) + r.value);
   }
+  const types = new Map();
+  for (const r of rows) {
+    const k = r.stock ? primaryType(r.stock) : "Nicht bewertbar";
+    types.set(k, (types.get(k) || 0) + r.value);
+  }
+  $("pfTypes").innerHTML = bars(types, total) + '<p class="sub" style="margin-top:8px">Jede Position zählt bei dem Typ, dessen Vorlage sie am besten erfüllt (mindestens 75 % der Regeln).</p>';
   $("pfSectors").innerHTML = bars(sectors, total);
   $("pfCountries").innerHTML = bars(countries, total);
 }
