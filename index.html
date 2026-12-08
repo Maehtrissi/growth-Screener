@@ -1,0 +1,935 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Growth-Screener</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f4f6f5; --panel:#ffffff; --ink:#0f1f1c; --muted:#5b6b67; --line:#e1e7e5;
+  --accent:#00685f; --accent-soft:#e3f2ef; --good:#0b7a4b; --bad:#b4372f; --warn:#a36a00;
+  --mono:"JetBrains Mono",ui-monospace,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:Inter,system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:14px;line-height:1.45}
+button,input,select{font:inherit;color:inherit}
+header{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:baseline;justify-content:space-between;padding:20px 28px 16px;border-bottom:1px solid var(--line);background:var(--panel)}
+header h1{margin:0;font-size:20px;font-weight:600;letter-spacing:-.01em}
+header h1 span{color:var(--accent)}
+.meta{color:var(--muted);font-size:13px}
+.layout{display:grid;grid-template-columns:330px minmax(0,1fr);gap:20px;padding:20px 28px 40px;align-items:start}
+@media (max-width:900px){.layout{grid-template-columns:1fr;padding:16px}}
+aside{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;position:sticky;top:16px;max-height:calc(100vh - 32px);overflow:auto}
+@media (max-width:900px){aside{position:static;max-height:none}}
+.presets{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.btn{border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px 10px;cursor:pointer;font-size:13px}
+.btn:hover{border-color:var(--accent)}
+.btn.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.group{border-top:1px solid var(--line);padding:12px 0 4px}
+.group h3{margin:0 0 8px;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.f{display:grid;grid-template-columns:18px 1fr 88px;gap:6px 8px;align-items:center;padding:5px 0}
+.f label{cursor:pointer}
+.f .op{font-family:var(--mono);font-size:12px;color:var(--muted);margin-right:2px}
+.f input[type=number]{width:100%;padding:4px 6px;border:1px solid var(--line);border-radius:6px;text-align:right;font-family:var(--mono);font-size:13px}
+.f input[type=number]:disabled{opacity:.4}
+.f .help{grid-column:2/4;color:var(--muted);font-size:12px;margin-top:-2px}
+.f.off label{color:var(--muted)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);border-radius:999px;padding:4px 10px;cursor:pointer;font-size:13px;background:#fff;user-select:none}
+.chip.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.opt{display:flex;gap:8px;align-items:flex-start;padding:4px 0;font-size:13px}
+main{min-width:0}
+.toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
+.toolbar .count{font-size:15px;font-weight:600;margin-right:auto}
+.toolbar .count small{font-weight:400;color:var(--muted)}
+.search{padding:7px 10px;border:1px solid var(--line);border-radius:8px;min-width:220px;background:#fff}
+.tablewrap{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:auto}
+table{border-collapse:collapse;width:100%;min-width:1100px}
+th,td{padding:9px 10px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--line)}
+th{position:sticky;top:0;background:#fafbfb;font-size:12px;font-weight:600;color:var(--muted);cursor:pointer;user-select:none}
+th:hover{color:var(--ink)}
+th.sorted{color:var(--accent)}
+th:first-child,td:first-child,th:nth-child(2),td:nth-child(2){text-align:left}
+td{font-family:var(--mono);font-size:13px}
+td.name{font-family:Inter,sans-serif}
+td.name b{font-weight:600}
+td.name small{display:block;color:var(--muted);font-size:12px;max-width:240px;overflow:hidden;text-overflow:ellipsis}
+tr.row,tr.pfrow{cursor:pointer}
+tr.row:hover td,tr.pfrow:hover td{background:#f8fbfa}
+.pos{color:var(--good)}.neg{color:var(--bad)}.na{color:#b3bdba}
+.score{display:inline-block;min-width:38px;padding:2px 6px;border-radius:6px;text-align:center;font-weight:500}
+tr.detail td{background:#fbfcfc;font-family:Inter,sans-serif;white-space:normal;text-align:left;padding:14px 16px}
+.dgrid{max-width:940px;display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px 18px}
+.dgrid div{display:flex;justify-content:space-between;gap:8px;border-bottom:1px dashed var(--line);padding:3px 0}
+.dgrid span{color:var(--muted)}
+.dgrid b{font-family:var(--mono);font-weight:500}
+.profile{position:sticky;left:16px;max-width:min(1060px,calc(100vw - 440px))}
+@media (max-width:900px){.profile{max-width:calc(100vw - 72px)}}
+.phead{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;margin-bottom:12px}
+.phead h3{margin:0;font-size:18px;font-weight:600}.phead h3 small{color:var(--muted);font-weight:500;font-size:13px;font-family:var(--mono)}
+.verdict{margin:6px 0 0;font-size:14px;font-style:italic;color:var(--accent)}
+.total{min-width:78px;text-align:center;border:3px solid;border-radius:12px;padding:6px 10px}
+.total b{display:block;font-size:30px;font-weight:600;font-family:var(--mono)}.total span{font-size:11px;color:var(--muted)}
+.pcols{display:grid;grid-template-columns:1.1fr 1fr;gap:24px}
+@media (max-width:1000px){.pcols{grid-template-columns:1fr}}
+.profile h4{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:14px 0 8px;font-weight:600}
+.crow{display:grid;grid-template-columns:90px 1fr 110px 30px;gap:10px;align-items:center;padding:4px 0;font-size:13px}
+.crow em{font-style:normal;color:var(--muted);font-size:12px}.crow b{font-family:var(--mono);text-align:right;font-weight:500}
+.ctrack{height:7px;background:#edf1f0;border-radius:4px;overflow:hidden}.ctrack i{display:block;height:100%;border-radius:4px}
+.summary{font-size:13px;line-height:1.55;margin:0}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.tile{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:#fff}
+.tile span{display:block;font-size:12px;color:var(--muted)}.tile b{display:block;font-size:20px;font-weight:600;font-family:var(--mono)}
+.tile small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+.minibars{display:flex;gap:4px;align-items:flex-end;height:58px;margin:6px 0 2px}
+.minibars div{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;flex:1}
+.minibars i{display:block;width:100%;background:var(--accent);border-radius:3px 3px 0 0;opacity:.75}
+.minibars span{font-size:10px;color:var(--muted);font-family:var(--mono)}
+.egrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px 18px}
+.ecol h5{margin:0 0 6px;font-size:13px;font-weight:600}
+.eitem{border-top:1px solid var(--line);padding:7px 0}
+.eitem div{display:flex;justify-content:space-between;gap:8px;font-size:13px}.eitem b{font-family:var(--mono);font-weight:500}
+.eitem p{margin:2px 0 0;color:var(--muted);font-size:12px;line-height:1.4}
+.links{margin-top:14px;display:flex;gap:14px}
+.links a{color:var(--accent)}
+.empty{padding:40px;text-align:center;color:var(--muted)}
+.note{color:var(--muted);font-size:12px;margin-top:14px}
+footer{padding:0 28px 30px;color:var(--muted);font-size:12px}
+.tabs{display:flex;gap:4px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:3px}
+.tab{border:0;background:transparent;padding:6px 14px;border-radius:8px;cursor:pointer;font-size:13px;color:var(--muted)}
+.tab.on{background:#fff;color:var(--ink);box-shadow:0 0 0 1px var(--line)}
+[hidden]{display:none!important}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.card span{display:block;color:var(--muted);font-size:12px}
+.card b{display:block;font-size:22px;font-weight:600;margin-top:2px}
+.card small{color:var(--muted);font-size:12px}
+.pfgrid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:start}
+@media (max-width:1200px){.pfgrid{grid-template-columns:1fr}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px}
+.panel h2{margin:0 0 4px;font-size:15px;font-weight:600}
+.sub{color:var(--muted);font-size:12px;margin:0 0 10px}
+.tablewrap.flat{border:0;border-radius:0}
+table.pf{min-width:0}
+table.pf th,table.pf td{padding:8px 8px}
+.chk{font-family:Inter,sans-serif;font-weight:600}
+.chk.y{color:var(--good)}.chk.n{color:var(--bad)}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:0}
+.dot.g{background:#1f9d5c}.dot.y{background:#e0a100}.dot.r{background:#d2463c}.dot.x{background:#c5cdca}
+.bar{margin:6px 0}
+.bar div{display:flex;justify-content:space-between;font-size:13px}
+.bar i{display:block;height:6px;border-radius:3px;background:var(--accent);margin-top:3px}
+textarea#pfInput{width:100%;font-family:var(--mono);font-size:12px;border:1px solid var(--line);border-radius:8px;padding:8px}
+code{font-family:var(--mono);font-size:12px;background:var(--bg);padding:1px 4px;border-radius:4px}
+#gate{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;z-index:10}
+#gate form{background:#fff;border:1px solid var(--line);border-radius:12px;padding:28px;width:min(360px,90vw)}
+#gate h2{margin:0 0 4px;font-size:18px}
+#gate input{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;margin:14px 0 6px}
+#gate .err{color:var(--bad);font-size:13px;min-height:18px}
+#gate button{width:100%;margin-top:8px;background:var(--accent);color:#fff;border:0;border-radius:8px;padding:9px;cursor:pointer}
+.locked .layout,.locked footer{filter:blur(6px);pointer-events:none;user-select:none}
+</style>
+</head>
+<body>
+<div id="gate" hidden>
+  <form id="gateForm" autocomplete="on">
+    <h2>Growth-Screener</h2>
+    <p class="sub">Bitte Passwort eingeben.</p>
+    <input type="text" name="username" value="growth-screener" autocomplete="username" hidden>
+    <input id="gatePw" type="password" autocomplete="current-password" placeholder="Passwort" required>
+    <div class="err" id="gateErr"></div>
+    <button type="submit" id="gateBtn">Entsperren</button>
+  </form>
+</div>
+<header>
+  <h1>Growth<span>-Screener</span></h1>
+  <nav class="tabs">
+    <button class="tab on" data-view="screener">Screener</button>
+    <button class="tab" data-view="portfolio">Mein Portfolio</button>
+  </nav>
+  <div class="meta" id="meta">Daten werden geladen …</div>
+</header>
+
+<div class="layout">
+  <aside>
+    <div class="presets" id="presets"></div>
+    <div class="group">
+      <h3>Märkte</h3>
+      <div class="chips" id="markets"></div>
+    </div>
+    <div class="group">
+      <h3>Sektoren</h3>
+      <div class="chips" id="sectors"></div>
+    </div>
+    <div id="filters"></div>
+    <div class="group">
+      <h3>Optionen</h3>
+      <label class="opt"><input type="checkbox" id="strictMissing">
+        <span>Aktien ausblenden, wenn ein Wert für einen aktiven Filter fehlt</span></label>
+      <label class="opt"><span style="min-width:120px">Mindestgrösse</span>
+        <input type="number" id="minCap" min="0" step="1" style="width:70px;padding:3px 6px;border:1px solid var(--line);border-radius:6px;text-align:right"> <span>Mrd. USD</span></label>
+    </div>
+    <p class="note">Keine Anlageempfehlung. Daten von Yahoo Finance, ohne Gewähr. Werte können fehlen oder verzögert sein.</p>
+  </aside>
+
+  <main id="portfolioView" hidden>
+    <div class="cards" id="pfCards"></div>
+    <div class="pfgrid">
+      <div class="panel">
+        <h2>Positionen</h2>
+        <p class="sub">Bewertet mit den Filtern links. Ändere sie, und die Bewertung passt sich sofort an.</p>
+        <div class="tablewrap flat"><table class="pf"><thead id="pfHead"></thead><tbody id="pfBody"></tbody></table></div>
+      </div>
+      <div class="side">
+        <div class="panel"><h2>Sektoren</h2><div id="pfSectors"></div></div>
+        <div class="panel"><h2>Länder</h2><div id="pfCountries"></div></div>
+        <div class="panel">
+          <h2>Positionen eingeben</h2>
+          <p class="sub">Eine Position pro Zeile: Kürzel und Betrag, z. B. <code>NVDA 1200</code>. eToro-Kürzel wie <code>NESN.ZU</code> werden erkannt. Die Daten bleiben nur in diesem Browser.</p>
+          <textarea id="pfInput" rows="10" spellcheck="false" placeholder="NVDA 1200&#10;MSFT 800&#10;NESN.ZU 500"></textarea>
+          <div style="display:flex;gap:8px;margin-top:8px"><button class="btn on" id="pfSave">Bewerten</button><button class="btn" id="pfClear">Leeren</button></div>
+          <p class="sub" id="pfMsg"></p>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <main id="screenerView">
+    <div class="toolbar">
+      <div class="count" id="count">–</div>
+      <input class="search" id="search" type="search" placeholder="Name oder Kürzel suchen">
+      <button class="btn" id="csv">CSV herunterladen</button>
+    </div>
+    <div class="tablewrap">
+      <table>
+        <thead><tr id="thead"></tr></thead>
+        <tbody id="tbody"><tr><td colspan="14" class="empty">Daten werden geladen …</td></tr></tbody>
+      </table>
+    </div>
+  </main>
+</div>
+<footer>Der Score (0–100) vergleicht die Aktien untereinander. Welche Kennzahlen zählen, hängt von der Vorlage ab: Growth (Wachstum, Margen, Rule of 40, ROE, PEG, Trend), Dividende (Rendite, Ausschüttungsquote, Cashflow, Schulden, Beta) oder Value (KGV, EV/Umsatz, ROE, Cashflow, Schulden).</footer>
+
+<script>
+const MARKETS = ["S&P 500", "Nasdaq 100", "US Mid & Small", "Schweiz", "Europa", "Weitere"];
+
+const derived = {
+  rule40: s => {
+    const g = s.revGrowthQ ?? s.revCagr;
+    const m = s.fcfMargin ?? s.profitMargin;
+    return (g == null || m == null) ? null : g + m;
+  },
+  accel: s => (s.revGrowthQ == null || s.revCagr == null) ? null : s.revGrowthQ - s.revCagr,
+  mcapMax: s => s.marketCapUsd == null ? null : s.marketCapUsd / 1e9,
+};
+const val = (s, key) => derived[key] ? derived[key](s) : s[key];
+
+const FILTERS = [
+  {group:"Wachstum", key:"revGrowthQ", label:"Umsatzwachstum", op:"min", unit:"%", help:"Letztes Quartal gegenüber Vorjahresquartal"},
+  {group:"Wachstum", key:"revCagr", label:"Umsatzwachstum über Jahre", op:"min", unit:"%", help:"Durchschnitt pro Jahr (CAGR), bis zu 3 Geschäftsjahre"},
+  {group:"Wachstum", key:"epsGrowthQ", label:"Gewinnwachstum (EPS)", op:"min", unit:"%", help:"Gewinn pro Aktie, letztes Quartal gegenüber Vorjahr"},
+  {group:"Wachstum", key:"accel", label:"Beschleunigung", op:"min", unit:"%", help:"Quartalswachstum minus Mehrjahreswachstum. Über 0 heisst: Wachstum wird schneller"},
+  {group:"Qualität", key:"grossMargin", label:"Bruttomarge", op:"min", unit:"%", help:"Umsatz minus direkte Kosten, im Verhältnis zum Umsatz"},
+  {group:"Qualität", key:"rule40", label:"Rule of 40", op:"min", unit:"%", help:"Umsatzwachstum % + Free-Cashflow-Marge %"},
+  {group:"Qualität", key:"roe", label:"Eigenkapitalrendite (ROE)", op:"min", unit:"%", help:"Gewinn im Verhältnis zum Eigenkapital (Ersatz für ROIC)"},
+  {group:"Qualität", key:"fcfPositive", label:"Free Cashflow positiv", op:"bool", help:"Die Firma erwirtschaftet mehr Geld, als sie ausgibt"},
+  {group:"Bewertung", key:"peg", label:"PEG-Ratio", op:"max", unit:"x", help:"KGV geteilt durch Gewinnwachstum. Unter 2 gilt als vernünftig"},
+  {group:"Bewertung", key:"forwardPe", label:"KGV (erwartet)", op:"max", unit:"x", help:"Kurs geteilt durch den erwarteten Gewinn"},
+  {group:"Bewertung", key:"evSales", label:"EV/Umsatz", op:"max", unit:"x", help:"Unternehmenswert geteilt durch Umsatz"},
+  {group:"Sicherheit", key:"netDebtEbitda", label:"Nettoschulden / EBITDA", op:"max", unit:"x", help:"Wie viele Jahre Gewinn nötig sind, um die Schulden zu tilgen. Negativ = mehr Cash als Schulden"},
+  {group:"Momentum", key:"vsMa200", label:"Kurs über 200-Tage-Linie", op:"min", unit:"%", help:"Abstand zum Durchschnitt der letzten 200 Tage"},
+  {group:"Momentum", key:"perf1y", label:"Performance 1 Jahr", op:"min", unit:"%", help:"Kursveränderung über 52 Wochen"},
+  {group:"Momentum", key:"analystUpside", label:"Kursziel der Analysten", op:"min", unit:"%", help:"Abstand vom Kurs zum durchschnittlichen Kursziel"},
+  {group:"Insider", key:"insiders", label:"Insider-Anteil", op:"min", unit:"%", help:"Anteil der Aktien im Besitz von Management und Gründern"},
+  {group:"Grösse", key:"mcapMax", label:"Börsenwert höchstens", op:"max", unit:"Mrd", help:"In Mrd. USD. Kleine Firmen (Small Caps) haben mehr Potenzial, aber auch mehr Risiko"},
+  {group:"Dividende", key:"divYield", label:"Dividendenrendite", op:"min", unit:"%", help:"Jährliche Dividende im Verhältnis zum Aktienkurs"},
+  {group:"Dividende", key:"payoutRatio", label:"Ausschüttungsquote", op:"max", unit:"%", help:"Anteil des Gewinns, der ausgeschüttet wird. Unter 75 % ist meist nachhaltig"},
+  {group:"Dividende", key:"divYield5y", label:"Ø Dividendenrendite 5 Jahre", op:"min", unit:"%", help:"Zeigt, ob die Firma schon länger Dividende zahlt"},
+  {group:"Risiko", key:"beta", label:"Beta", op:"max", unit:"x", help:"Schwankung im Vergleich zum Markt. 1 = wie der Markt, unter 1 = ruhiger"},
+];
+
+// _minCap: Mindestgrösse in Mrd. USD, _score: welcher Score passt zur Vorlage
+const PRESETS = {
+  "Growth Standard":      {_minCap:2, _score:"growth", revGrowthQ:20, revCagr:15, epsGrowthQ:20, grossMargin:40, rule40:40, roe:15, fcfPositive:true, peg:2, netDebtEbitda:2, vsMa200:0},
+  "Growth locker":        {_minCap:2, _score:"growth", revGrowthQ:15, grossMargin:30, rule40:30, vsMa200:0},
+  "Qualitäts-Growth":     {_minCap:2, _score:"growth", revCagr:10, grossMargin:50, roe:20, fcfPositive:true, netDebtEbitda:1.5, peg:2.5},
+  "Small-Cap Growth":     {_minCap:0.3, _score:"growth", mcapMax:10, revGrowthQ:25, grossMargin:40, rule40:30, vsMa200:0, netDebtEbitda:3},
+  "Small-Cap Qualität":   {_minCap:0.3, _score:"growth", mcapMax:10, revCagr:10, roe:15, fcfPositive:true, netDebtEbitda:1.5, peg:2},
+  "Momentum":             {_minCap:2, _score:"growth", revGrowthQ:10, vsMa200:5, perf1y:20, accel:0},
+  "Dividende":            {_minCap:2, _score:"dividend", divYield:3, payoutRatio:75, fcfPositive:true, netDebtEbitda:3, roe:10},
+  "Dividende + Wachstum": {_minCap:2, _score:"dividend", divYield:1.5, payoutRatio:60, revCagr:5, roe:15, fcfPositive:true},
+  "Value":                {_minCap:1, _score:"value", forwardPe:15, evSales:3, roe:10, fcfPositive:true, netDebtEbitda:2},
+  "Defensiv":             {_minCap:5, _score:"dividend", beta:0.8, divYield:2, netDebtEbitda:2.5, fcfPositive:true},
+  "Alle":                 {_minCap:0, _score:"growth"},
+};
+const PRESET_HELP = {
+  "Growth Standard": "Starkes, profitables Wachstum zu vernünftigem Preis",
+  "Growth locker": "Wachstum mit weniger strengen Regeln, mehr Treffer",
+  "Qualitäts-Growth": "Hohe Margen, hohe Rendite, wenig Schulden",
+  "Small-Cap Growth": "Kleine Firmen (0.3–10 Mrd.) mit schnellem Wachstum und intaktem Trend",
+  "Small-Cap Qualität": "Kleine, profitable Firmen mit solider Bilanz",
+  "Momentum": "Aktien, die gerade stark laufen und schneller wachsen",
+  "Dividende": "Hohe, nachhaltige Dividende aus echtem Cashflow",
+  "Dividende + Wachstum": "Moderate Dividende, dafür wachsende Firmen",
+  "Value": "Günstig bewertet, aber profitabel",
+  "Defensiv": "Ruhige Aktien mit Dividende für schwierige Börsenphasen",
+  "Alle": "Keine Filter",
+};
+const SCORE_PROFILES = {
+  growth:   {label:"Growth-Score", parts:[["revGrowthQ",1],["revCagr",1],["epsGrowthQ",.5],["grossMargin",1],["rule40",1],["roe",.5],["peg",-.5],["vsMa200",.5]]},
+  dividend: {label:"Dividenden-Score", parts:[["divYield",1],["divYield5y",.5],["payoutRatio",-.5],["roe",.5],["fcfMargin",.5],["netDebtEbitda",-.5],["beta",-.25]]},
+  value:    {label:"Value-Score", parts:[["forwardPe",-1],["evSales",-.5],["roe",1],["fcfMargin",.5],["netDebtEbitda",-.5]]},
+};
+
+const COLUMNS = [
+  {key:"score", label:"Score", fmt:"score"},
+  {key:"name", label:"Aktie", fmt:"name"},
+  {key:"marketCapUsd", label:"Grösse", fmt:"cap"},
+  {key:"revGrowthQ", label:"Umsatz Q", fmt:"pct"},
+  {key:"revCagr", label:"Umsatz CAGR", fmt:"pct"},
+  {key:"epsGrowthQ", label:"EPS Q", fmt:"pct"},
+  {key:"grossMargin", label:"Bruttomarge", fmt:"pct"},
+  {key:"rule40", label:"Rule 40", fmt:"pct"},
+  {key:"roe", label:"ROE", fmt:"pct"},
+  {key:"peg", label:"PEG", fmt:"x"},
+  {key:"forwardPe", label:"KGV erw.", fmt:"x"},
+  {key:"netDebtEbitda", label:"Schulden/EBITDA", fmt:"x"},
+  {key:"vsMa200", label:"vs. 200T", fmt:"pct"},
+  {key:"perf1y", label:"1 Jahr", fmt:"pct"},
+  {key:"divYield", label:"Dividende", fmt:"pct"},
+];
+
+const DETAILS = [
+  ["Sektor","sector","text"],["Branche","industry","text"],["Land","country","text"],
+  ["Kurs","price","price"],["Börsenwert","marketCapUsd","cap"],
+  ["Umsatzwachstum Q","revGrowthQ","pct"],["Umsatz CAGR","revCagr","pct"],["Beschleunigung","accel","pct"],
+  ["EPS-Wachstum Q","epsGrowthQ","pct"],["Bruttomarge","grossMargin","pct"],["Operative Marge","operatingMargin","pct"],
+  ["Nettomarge","profitMargin","pct"],["FCF-Marge","fcfMargin","pct"],["Rule of 40","rule40","pct"],
+  ["ROE","roe","pct"],["KGV","pe","x"],["KGV erwartet","forwardPe","x"],["PEG","peg","x"],
+  ["EV/Umsatz","evSales","x"],["Nettoschulden/EBITDA","netDebtEbitda","x"],["vs. 200-Tage-Linie","vsMa200","pct"],
+  ["Performance 1 Jahr","perf1y","pct"],["Analysten-Kursziel","analystUpside","pct"],
+  ["Analysten (1=Kauf, 5=Verkauf)","recommendation","x"],["Insider-Anteil","insiders","pct"],
+  ["Dividendenrendite","divYield","pct"],["Ausschüttungsquote","payoutRatio","pct"],["Ø Dividende 5 Jahre","divYield5y","pct"],["Beta","beta","x"],
+];
+
+
+const STORE_KEY = "growth-screener-v1";
+let DATA = [], ALL_SECTORS = [];
+let state = {
+  preset: "Growth Standard", values: {}, active: {}, markets: [...MARKETS], sectors: null,
+  strictMissing: true, minCap: 2, scoreProfile: "growth", search: "", sort: "score", dir: -1, open: null,
+};
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+function fmt(v, kind, s) {
+  if (kind === "text") return v ? esc(v) : '<span class="na">–</span>';
+  if (v == null || (typeof v === "number" && !isFinite(v))) return '<span class="na">–</span>';
+  if (kind === "pct") {
+    const p = v * 100, cls = p > 0 ? "pos" : p < 0 ? "neg" : "";
+    return `<span class="${cls}">${p > 0 ? "+" : ""}${p.toFixed(Math.abs(p) < 10 ? 1 : 0)}%</span>`;
+  }
+  if (kind === "x") return v.toFixed(Math.abs(v) < 10 ? 2 : 1);
+  if (kind === "cap") return v >= 1e12 ? (v/1e12).toFixed(2)+" Bio." : (v/1e9).toFixed(v >= 1e11 ? 0 : 1)+" Mrd.";
+  if (kind === "price") return `${v.toFixed(2)} ${esc(s?.priceCurrency || "")}`;
+  return esc(v);
+}
+
+function applyPreset(name) {
+  state.preset = name;
+  const p = PRESETS[name];
+  state.active = {};
+  state.values = {};
+  state.minCap = p._minCap ?? 2;
+  state.scoreProfile = p._score || "growth";
+  for (const f of FILTERS) {
+    if (f.key in p) { state.active[f.key] = true; state.values[f.key] = p[f.key]; }
+    else state.values[f.key] = defaultValue(f);
+  }
+}
+function defaultValue(f) {
+  if (f.op === "bool") return true;
+  return {revGrowthQ:20,revCagr:15,epsGrowthQ:20,accel:0,grossMargin:40,rule40:40,roe:15,peg:2,forwardPe:40,evSales:15,netDebtEbitda:2,vsMa200:0,perf1y:0,analystUpside:0,insiders:5,mcapMax:10,divYield:3,payoutRatio:75,divYield5y:2,beta:1}[f.key] ?? 0;
+}
+
+function save() {
+  try { localStorage.setItem(STORE_KEY, JSON.stringify({...state, open:null, search:""})); } catch (e) {}
+}
+function load() {
+  try {
+    const s = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
+    if (s && s.values) { state = {...state, ...s}; return true; }
+  } catch (e) {}
+  return false;
+}
+
+function passes(s) {
+  if (!s.indices.some(i => state.markets.includes(i))) return false;
+  if (state.sectors && !state.sectors.includes(s.sector)) return false;
+  if (state.minCap > 0 && (s.marketCapUsd ?? 0) < state.minCap * 1e9) return false;
+  if (state.search) {
+    const q = state.search.toLowerCase();
+    if (!s.symbol.toLowerCase().includes(q) && !s.name.toLowerCase().includes(q)) return false;
+  }
+  for (const f of FILTERS) {
+    if (!state.active[f.key]) continue;
+    const ok = filterResult(s, f);
+    if (ok === null) { if (state.strictMissing) return false; continue; }
+    if (!ok) return false;
+  }
+  return true;
+}
+
+// true = erfüllt, false = nicht erfüllt, null = Wert fehlt
+function filterResult(s, f) {
+  const v = val(s, f.key);
+  if (v == null) return null;
+  if (f.op === "bool") return v === true;
+  const t = state.values[f.key];
+  const lim = f.unit === "%" ? t / 100 : t;
+  if (f.op === "min") return v >= lim;
+  if (f.key === "peg" || f.key === "forwardPe" || f.key === "evSales") return v > 0 && v <= lim;
+  return v <= lim;
+}
+
+const LOWER_POSITIVE = new Set(["peg", "forwardPe", "evSales"]);
+function scoreParts() { return (SCORE_PROFILES[state.scoreProfile] || SCORE_PROFILES.growth).parts; }
+function computeScores(rows, universe = rows, prop = "_score") {
+  const SCORE_PARTS = scoreParts();
+  const ranks = {};
+  for (const [key] of SCORE_PARTS) {
+    const vals = universe.map(r => val(r, key)).filter(v => v != null && (!LOWER_POSITIVE.has(key) || v > 0)).sort((a,b) => a-b);
+    ranks[key] = vals;
+  }
+  for (const r of rows) {
+    let sum = 0, w = 0;
+    for (const [key, weight] of SCORE_PARTS) {
+      const v = val(r, key), arr = ranks[key];
+      if (v == null || arr.length < 2 || (LOWER_POSITIVE.has(key) && v <= 0)) continue;
+      let lo = 0, hi = arr.length;
+      while (lo < hi) { const m = (lo + hi) >> 1; if (arr[m] < v) lo = m + 1; else hi = m; }
+      let pct = lo / (arr.length - 1);
+      if (weight < 0) pct = 1 - pct;
+      sum += Math.min(1, pct) * Math.abs(weight); w += Math.abs(weight);
+    }
+    r[prop] = w >= 2 ? Math.round(sum / w * 100) : null;
+  }
+}
+
+function renderFilters() {
+  const groups = [...new Set(FILTERS.map(f => f.group))];
+  $("filters").innerHTML = groups.map(g => `
+    <div class="group"><h3>${esc(g)}</h3>
+    ${FILTERS.filter(f => f.group === g).map(f => {
+      const on = !!state.active[f.key];
+      const input = f.op === "bool" ? "" :
+        `<div style="display:flex;align-items:center"><span class="op">${f.op === "min" ? "≥" : "≤"}</span>
+         <input type="number" step="any" data-val="${f.key}" value="${esc(state.values[f.key])}" ${on ? "" : "disabled"}>
+         <span class="op" style="margin-left:3px">${f.unit === "%" ? "%" : f.unit === "Mrd" ? "Mrd" : "x"}</span></div>`;
+      return `<div class="f ${on ? "" : "off"}">
+        <input type="checkbox" id="cb-${f.key}" data-act="${f.key}" ${on ? "checked" : ""}>
+        <label for="cb-${f.key}">${esc(f.label)}</label>${input || "<span></span>"}
+        <div class="help">${esc(f.help)}</div></div>`;
+    }).join("")}</div>`).join("");
+}
+
+function renderPresets() {
+  $("presets").innerHTML = Object.keys(PRESETS).map(n =>
+    `<button class="btn ${state.preset === n ? "on" : ""}" data-preset="${esc(n)}" title="${esc(PRESET_HELP[n] || "")}">${esc(n)}</button>`).join("") +
+    `<p class="sub" style="width:100%;margin:6px 0 0">${esc(PRESET_HELP[state.preset] || "Eigene Einstellungen")} · ${esc((SCORE_PROFILES[state.scoreProfile] || SCORE_PROFILES.growth).label)}</p>`;
+}
+
+function renderChips() {
+  $("markets").innerHTML = MARKETS.map(m =>
+    `<span class="chip ${state.markets.includes(m) ? "on" : ""}" data-market="${esc(m)}">${esc(m)}</span>`).join("");
+  const sel = state.sectors;
+  $("sectors").innerHTML = `<span class="chip ${sel ? "" : "on"}" data-sector="__all">Alle</span>` +
+    ALL_SECTORS.map(s => `<span class="chip ${sel && sel.includes(s) ? "on" : ""}" data-sector="${esc(s)}">${esc(s)}</span>`).join("");
+}
+
+function renderHead() {
+  $("thead").innerHTML = COLUMNS.map(c =>
+    `<th data-sort="${c.key}" class="${state.sort === c.key ? "sorted" : ""}">${esc(c.label)}${state.sort === c.key ? (state.dir < 0 ? " ↓" : " ↑") : ""}</th>`).join("");
+}
+
+let lastRows = [];
+function renderTable() {
+  if (typeof view !== "undefined" && view === "portfolio") renderPortfolio();
+  const rows = DATA.filter(passes);
+  computeScores(rows);
+  const key = state.sort, dir = state.dir;
+  const get = r => key === "score" ? r._score : key === "name" ? r.name.toLowerCase() : val(r, key);
+  rows.sort((a, b) => {
+    const x = get(a), y = get(b);
+    if (x == null && y == null) return 0;
+    if (x == null) return 1;
+    if (y == null) return -1;
+    return (x < y ? -1 : x > y ? 1 : 0) * dir;
+  });
+  lastRows = rows;
+  $("count").innerHTML = `${rows.length} Treffer <small>von ${DATA.length} Aktien</small>`;
+  if (!rows.length) {
+    $("tbody").innerHTML = `<tr><td colspan="${COLUMNS.length}" class="empty">Keine Aktie erfüllt alle Filter. Lockere einzelne Werte oder wähle «Growth locker».</td></tr>`;
+    return;
+  }
+  const shown = rows.slice(0, 300);
+  $("tbody").innerHTML = shown.map(r => {
+    const cells = COLUMNS.map(c => {
+      if (c.fmt === "score") {
+        const v = r._score;
+        if (v == null) return `<td><span class="na">–</span></td>`;
+        const bg = `hsl(${Math.round(v * 1.3)},55%,${92 - v * .12}%)`;
+        return `<td><span class="score" style="background:${bg}">${v}</span></td>`;
+      }
+      if (c.fmt === "name") return `<td class="name"><b>${esc(r.symbol)}</b><small>${esc(r.name)}</small></td>`;
+      return `<td>${fmt(val(r, c.key), c.fmt, r)}</td>`;
+    }).join("");
+    let html = `<tr class="row" data-sym="${esc(r.symbol)}">${cells}</tr>`;
+    if (state.open === r.symbol) {
+      html += `<tr class="detail"><td colspan="${COLUMNS.length}">${renderProfile(r)}</td></tr>`;
+    }
+    return html;
+  }).join("") + (rows.length > 300 ? `<tr><td colspan="${COLUMNS.length}" class="empty">${rows.length - 300} weitere Treffer ausgeblendet. Filter enger stellen.</td></tr>` : "");
+}
+
+function renderAll() {
+  renderPresets(); renderChips(); renderFilters(); renderHead(); renderTable();
+  $("strictMissing").checked = state.strictMissing;
+  $("minCap").value = state.minCap;
+  save();
+}
+
+function markCustom() { if (state.preset !== "Eigene") { state.preset = "Eigene"; renderPresets(); } }
+
+document.addEventListener("click", e => {
+  const t = e.target.closest("[data-preset],[data-market],[data-sector],[data-sort],tr.row");
+  if (!t) return;
+  if (t.dataset.preset) { applyPreset(t.dataset.preset); renderAll(); return; }
+  if (t.dataset.market) {
+    const m = t.dataset.market, i = state.markets.indexOf(m);
+    i >= 0 ? state.markets.splice(i, 1) : state.markets.push(m);
+    renderChips(); renderTable(); save(); return;
+  }
+  if (t.dataset.sector) {
+    const s = t.dataset.sector;
+    if (s === "__all") state.sectors = null;
+    else {
+      const cur = state.sectors ? [...state.sectors] : [];
+      const i = cur.indexOf(s); i >= 0 ? cur.splice(i, 1) : cur.push(s);
+      state.sectors = cur.length ? cur : null;
+    }
+    renderChips(); renderTable(); save(); return;
+  }
+  if (t.dataset.sort) {
+    const k = t.dataset.sort;
+    if (state.sort === k) state.dir *= -1; else { state.sort = k; state.dir = k === "name" || k === "peg" || k === "forwardPe" || k === "netDebtEbitda" ? 1 : -1; }
+    renderHead(); renderTable(); save(); return;
+  }
+  if (t.matches("tr.row")) { state.open = state.open === t.dataset.sym ? null : t.dataset.sym; renderTable(); }
+});
+
+document.addEventListener("change", e => {
+  const t = e.target;
+  if (t.dataset.act) { state.active[t.dataset.act] = t.checked; markCustom(); renderFilters(); renderTable(); save(); }
+  if (t.id === "strictMissing") { state.strictMissing = t.checked; renderTable(); save(); }
+});
+document.addEventListener("input", e => {
+  const t = e.target;
+  if (t.dataset.val) {
+    const v = parseFloat(t.value);
+    if (!isNaN(v)) { state.values[t.dataset.val] = v; markCustom(); renderTable(); save(); }
+  }
+  if (t.id === "minCap") { const v = parseFloat(t.value); state.minCap = isNaN(v) ? 0 : v; renderTable(); save(); }
+  if (t.id === "search") { state.search = t.value.trim(); renderTable(); }
+});
+
+$("csv").addEventListener("click", () => {
+  const cols = ["symbol","name","sector","country","marketCapUsd", ...DETAILS.map(d => d[1]).filter(k => !["sector","industry","country","marketCapUsd"].includes(k))];
+  const lines = [["score", ...cols].join(";")];
+  for (const r of lastRows) {
+    lines.push([r._score ?? "", ...cols.map(k => {
+      const v = val(r, k);
+      if (v == null) return "";
+      return typeof v === "string" ? `"${v.replace(/"/g, '""')}"` : v;
+    })].join(";"));
+  }
+  const blob = new Blob(["﻿" + lines.join("\n")], {type: "text/csv;charset=utf-8"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "growth-screener.csv";
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+
+
+
+// ---------- Aktien-Profil mit Teil-Scores ----------
+const CATS = [
+  {key:"quality",   label:"Qualität",   parts:[["grossMargin",1],["operatingMargin",1],["roe",1]]},
+  {key:"growth",    label:"Wachstum",   parts:[["revGrowthQ",1],["revCagr",1],["epsGrowthQ",.5]]},
+  {key:"cash",      label:"Cashflow",   parts:[["fcfMargin",1],["cashConversion",1]]},
+  {key:"stability", label:"Stabilität", parts:[["debtToEquity",-1],["interestCover",1],["sharesChange",-.5],["beta",-.5]]},
+  {key:"valuation", label:"Bewertung",  parts:[["forwardPe",-1],["peg",-.5],["evSales",-.5]]},
+  {key:"ownership", label:"Besitz",     parts:[["insiders",1],["shortFloat",-1]]},
+  {key:"dividend",  label:"Dividende",  parts:[["divYield",1],["divYield5y",.5],["payoutRatio",-.5]], only: s => s.divYield > 0},
+];
+let CAT_RANKS = null, PROFILES = null, PROFILES_LOADING = false;
+
+function buildRanks() {
+  CAT_RANKS = {};
+  const keys = new Set(CATS.flatMap(c => c.parts.map(p => p[0])));
+  for (const k of keys) {
+    CAT_RANKS[k] = DATA.map(s => val(s, k))
+      .filter(v => v != null && (!LOWER_POSITIVE.has(k) || v > 0) && (k !== "payoutRatio" || v > 0))
+      .sort((a, b) => a - b);
+  }
+}
+function pctRank(k, v) {
+  const arr = CAT_RANKS[k];
+  if (v == null || !arr || arr.length < 2 || (LOWER_POSITIVE.has(k) && v <= 0)) return null;
+  let lo = 0, hi = arr.length;
+  while (lo < hi) { const m = (lo + hi) >> 1; if (arr[m] < v) lo = m + 1; else hi = m; }
+  return Math.min(1, lo / (arr.length - 1));
+}
+function catScores(s) {
+  if (!CAT_RANKS) buildRanks();
+  const out = [];
+  for (const c of CATS) {
+    if (c.only && !c.only(s)) { out.push({...c, score: null, na: "zahlt keine Dividende"}); continue; }
+    let sum = 0, w = 0;
+    for (const [k, weight] of c.parts) {
+      let p = pctRank(k, val(s, k));
+      if (p == null) continue;
+      if (weight < 0) p = 1 - p;
+      sum += p * Math.abs(weight); w += Math.abs(weight);
+    }
+    out.push({...c, score: w ? Math.round(sum / w * 100) : null});
+  }
+  return out;
+}
+const word = v => v == null ? "keine Daten" : v >= 80 ? "Ausgezeichnet" : v >= 65 ? "Stark" : v >= 50 ? "Gut" : v >= 35 ? "Gemischt" : "Schwach";
+const barColor = v => v == null ? "#d5dcda" : v >= 65 ? "#1f9d5c" : v >= 45 ? "#d9a21b" : "#d2463c";
+
+function verdict(cats, total) {
+  const rated = cats.filter(c => c.score != null).sort((a, b) => b.score - a.score);
+  const head = total >= 70 ? "Hochwertige Firma mit soliden Zahlen." : total >= 55 ? "Solide Firma mit einzelnen Schwächen." :
+    total >= 40 ? "Gemischtes Bild." : "Schwache Kennzahlen, eher riskant.";
+  if (rated.length < 3) return head;
+  const top = rated.slice(0, 2).filter(c => c.score >= 60).map(c => c.label);
+  const low = rated.filter(c => c.score < 40).slice(-2).map(c => c.label);
+  return head + (top.length ? ` Stark bei ${top.join(" und ")}.` : "") + (low.length ? ` Schwach bei ${low.join(" und ")}.` : "");
+}
+
+const P = v => v == null ? null : (v * 100);
+const n0 = v => v.toLocaleString("de-CH", {maximumFractionDigits: 0});
+const n1 = v => v.toLocaleString("de-CH", {maximumFractionDigits: 1, minimumFractionDigits: 1});
+
+function explain(s) {
+  const e = [];
+  const add = (cat, label, value, text) => e.push({cat, label, value, text});
+  if (s.grossMargin != null) add("Qualität", "Bruttomarge", `${n1(P(s.grossMargin))}%`, `Von 100 Fr. Umsatz bleiben ${n0(P(s.grossMargin))} Fr. nach den direkten Kosten.`);
+  if (s.operatingMargin != null) add("Qualität", "Operative Marge", `${n1(P(s.operatingMargin))}%`, `Nach allen Betriebskosten bleiben ${n0(P(s.operatingMargin))} Fr. von 100 Fr. Umsatz.`);
+  if (s.roe != null) add("Qualität", "Eigenkapitalrendite", `${n1(P(s.roe))}%`, `Pro 100 Fr. Eigenkapital verdient die Firma ${n0(P(s.roe))} Fr. pro Jahr.`);
+  if (s.revGrowthQ != null) add("Wachstum", "Umsatz letztes Quartal", `${P(s.revGrowthQ) > 0 ? "+" : ""}${n1(P(s.revGrowthQ))}%`, "Verglichen mit dem gleichen Quartal im Vorjahr.");
+  if (s.revCagr != null) add("Wachstum", `Umsatz pro Jahr (${s.revCagrYears} J.)`, `${P(s.revCagr) > 0 ? "+" : ""}${n1(P(s.revCagr))}%`, "Durchschnittliches Wachstum über mehrere Jahre, zeigt die Beständigkeit.");
+  if (s.epsGrowthQ != null) add("Wachstum", "Gewinn pro Aktie", `${P(s.epsGrowthQ) > 0 ? "+" : ""}${n0(P(s.epsGrowthQ))}%`, s.epsGrowthQ >= 0 ? "Der Gewinn pro Aktie ist gegenüber dem Vorjahr gestiegen." : "Der Gewinn pro Aktie ist gegenüber dem Vorjahr gesunken.");
+  if (s.cashConversion != null) add("Cashflow", "Cash-Umwandlung", `${n0(P(s.cashConversion))}%`, `Aus 1 Fr. Gewinn werden ${s.cashConversion.toFixed(2)} Fr. echtes Geld (über 1 ist sehr gut).`);
+  if (s.fcfMargin != null) add("Cashflow", "Free-Cashflow-Marge", `${n1(P(s.fcfMargin))}%`, s.fcfMargin >= 0 ? `Von 100 Fr. Umsatz bleiben ${n0(P(s.fcfMargin))} Fr. frei verfügbar, z. B. für Rückkäufe oder Dividenden.` : "Die Firma gibt mehr Geld aus, als sie einnimmt.");
+  if (s.debtToEquity != null) add("Stabilität", "Verschuldungsgrad", s.debtToEquity.toFixed(2), `${s.debtToEquity.toFixed(2)} Fr. Schulden pro 1 Fr. Eigenkapital${s.debtToEquity < 1 ? ", gut tragbar." : s.debtToEquity < 2 ? ", mittel." : ", hoch."}`);
+  if (s.interestCover != null) add("Stabilität", "Zinsdeckung", `${n1(s.interestCover)}x`, s.interestCover >= 5 ? `Der Betriebsgewinn deckt die Zinsen ${n0(s.interestCover)}-mal, Schulden sind kein Problem.` : `Der Betriebsgewinn deckt die Zinsen nur ${n1(s.interestCover)}-mal.`);
+  if (s.sharesChange != null) add("Stabilität", "Anzahl Aktien", `${P(s.sharesChange) > 0 ? "+" : ""}${n1(P(s.sharesChange))}%`, s.sharesChange > 0.02 ? "Es gibt mehr Aktien als im Vorjahr. Dein Anteil wird verwässert." : s.sharesChange < -0.01 ? "Die Firma kauft eigene Aktien zurück. Dein Anteil wächst." : "Die Zahl der Aktien ist stabil.");
+  if (s.pe != null || s.forwardPe != null) add("Bewertung", "KGV heute → nächstes Jahr", `${s.pe ? n1(s.pe) : "–"} → ${s.forwardPe ? n1(s.forwardPe) : "–"}`, (s.pe && s.forwardPe) ? (s.forwardPe < s.pe ? "Der Gewinn soll steigen, die Aktie wird dadurch günstiger." : "Der Gewinn soll sinken, die Aktie wird dadurch teurer.") : "Kurs geteilt durch Gewinn: Wie viele Jahre Gewinn du bezahlst.");
+  if (s.peg != null) add("Bewertung", "PEG", s.peg.toFixed(2), s.peg > 0 && s.peg <= 1 ? "Günstig im Verhältnis zum Wachstum." : s.peg <= 2 ? "Fair bewertet im Verhältnis zum Wachstum." : "Teuer im Verhältnis zum Wachstum.");
+  if (s.divYield != null) add("Dividende", "Dividendenrendite", `${n1(P(s.divYield))}%`, s.divYield > 0 ? `Pro 100 Fr. Investition gibt es ${n1(P(s.divYield))} Fr. Dividende im Jahr.` : "Die Firma zahlt keine Dividende. Die Rendite muss vom Kurs kommen.");
+  if (s.payoutRatio != null && s.divYield > 0) add("Dividende", "Ausschüttungsquote", `${n0(P(s.payoutRatio))}%`, s.payoutRatio <= 0.75 ? "Die Dividende ist durch den Gewinn gut gedeckt." : "Die Firma schüttet fast den ganzen Gewinn oder mehr aus. Die Dividende könnte gekürzt werden.");
+  return e;
+}
+
+function revBars(hist) {
+  if (!hist || hist.length < 2) return "";
+  const max = Math.max(...hist.map(h => h[1]));
+  return `<div class="minibars">${hist.map(([y, v]) => `<div title="${y}: ${n1(v / 1e9)} Mrd."><i style="height:${Math.max(6, v / max * 44)}px"></i><span>${String(y).slice(2)}</span></div>`).join("")}</div>`;
+}
+
+function renderProfile(s) {
+  const cats = catScores(s);
+  const rated = cats.filter(c => c.score != null);
+  const weights = {quality: 1.2, growth: 1.2, cash: 1, stability: 1, valuation: 1, ownership: .5, dividend: .5};
+  const tw = rated.reduce((a, c) => a + weights[c.key], 0);
+  const total = tw ? Math.round(rated.reduce((a, c) => a + c.score * weights[c.key], 0) / tw) : null;
+  if (!PROFILES && !PROFILES_LOADING) {
+    PROFILES_LOADING = true;
+    fetch("data/profiles.json", {cache: "no-cache"}).then(r => r.ok ? r.json() : {}).catch(() => ({}))
+      .then(j => { PROFILES = j; if (state.open) renderTable(); });
+  }
+  const summary = PROFILES ? PROFILES[s.symbol] : null;
+  const accel = val(s, "accel");
+  const runway = s.runwayMonths != null ? `~${n0(s.runwayMonths)} Monate` : (s.fcfPositive ? "Profitabel" : "–");
+  const tiles = [
+    ["Umsatzwachstum", s.revGrowthQ != null ? `${P(s.revGrowthQ) > 0 ? "+" : ""}${n1(P(s.revGrowthQ))}%` : "–",
+      accel == null ? "" : accel > 0.02 ? "Wachstum beschleunigt sich" : accel < -0.02 ? "Wachstum verlangsamt sich" : "Wachstum stabil", revBars(s.revHistory)],
+    ["Gewinn pro Aktie", s.epsGrowthQ != null ? `${P(s.epsGrowthQ) > 0 ? "+" : ""}${n0(P(s.epsGrowthQ))}%` : "–", "gegenüber Vorjahr", ""],
+    ["Forschung", s.rdRatio != null ? `${n1(P(s.rdRatio))}%` : "–", s.rdRatio != null ? "des Umsatzes für Forschung und Entwicklung" : "keine Angabe", ""],
+    ["Insider", s.insiders != null ? `${n1(P(s.insiders))}%` : "–", "der Aktien gehören Management und Gründern", ""],
+    ["Cash-Reichweite", runway, s.runwayMonths != null ? "bis das Geld ohne neue Finanzierung reicht" : s.fcfPositive ? "verdient mehr Geld, als es ausgibt" : "", ""],
+    ["Leerverkäufe", s.shortFloat != null ? `${n1(P(s.shortFloat))}%` : "–", s.shortFloat == null ? "" : s.shortFloat > 0.1 ? "viele wetten auf fallende Kurse" : "wenige wetten auf fallende Kurse", ""],
+  ];
+  const ex = explain(s);
+  const groups = [...new Set(ex.map(x => x.cat))];
+  return `<div class="profile">
+    <div class="phead">
+      <div><h3>${esc(s.name)} <small>${esc(s.symbol)}</small></h3>
+        <p class="sub">${esc(s.sector)} · ${esc(s.industry)} · ${esc(s.country)} · ${fmt(s.price, "price", s)} · Börsenwert ${fmt(s.marketCapUsd, "cap")} USD</p>
+        <p class="verdict">${esc(verdict(cats, total ?? 0))}</p></div>
+      <div class="total" style="border-color:${barColor(total)}"><b>${total ?? "–"}</b><span>Gesamt</span></div>
+    </div>
+    <div class="pcols">
+      <div>
+        <h4>So setzt sich der Score zusammen</h4>
+        ${cats.map(c => `<div class="crow"><span>${esc(c.label)}</span><div class="ctrack"><i style="width:${c.score ?? 0}%;background:${barColor(c.score)}"></i></div><em>${c.na ? esc(c.na) : word(c.score)}</em><b>${c.score ?? "–"}</b></div>`).join("")}
+        <p class="sub" style="margin-top:6px">Jeder Teil-Score vergleicht die Aktie mit allen ${DATA.length} Aktien im Screener (100 = Spitze).</p>
+        ${summary ? `<h4>Das ganze Bild</h4><p class="summary">${esc(summary)}</p>` : ""}
+      </div>
+      <div>
+        <h4>Wachstumsprofil</h4>
+        <div class="tiles">${tiles.map(([l, v, t, extra]) => `<div class="tile"><span>${esc(l)}</span><b>${esc(v)}</b>${extra}<small>${esc(t)}</small></div>`).join("")}</div>
+      </div>
+    </div>
+    <h4>Die wichtigsten Zahlen, einfach erklärt</h4>
+    <div class="egrid">${groups.map(g => `<div class="ecol"><h5>${esc(g)}</h5>${ex.filter(x => x.cat === g).map(x =>
+      `<div class="eitem"><div><span>${esc(x.label)}</span><b>${esc(x.value)}</b></div><p>${esc(x.text)}</p></div>`).join("")}</div>`).join("")}</div>
+    <div class="links">
+      <a href="https://finance.yahoo.com/quote/${encodeURIComponent(s.symbol)}" target="_blank" rel="noopener">Yahoo Finance</a>
+      <a href="https://www.tradingview.com/search/?query=${encodeURIComponent(s.symbol.split(".")[0])}" target="_blank" rel="noopener">TradingView</a>
+    </div>
+  </div>`;
+}
+
+// ---------- Portfolio ----------
+const PF_KEY = "growth-screener-portfolio";
+let PORTFOLIO = null;      // {source, updated, totalValue, cash, positions:[...]}
+let PRIVATE_KEY = null;
+let view = "screener";
+
+function etoroToYahoo(sym) {
+  const s = String(sym).trim().toUpperCase();
+  const special = {"ROP.ZU": "RO.SW", "ROG.ZU": "RO.SW", "NOVN.ZU": "NOVN.SW"};
+  if (special[s]) return special[s];
+  if (s.endsWith(".ZU")) return s.slice(0, -3) + ".SW";
+  if (s.endsWith(".NV")) return s.slice(0, -3) + ".AS";
+  if (s.endsWith(".FI")) return s.slice(0, -3) + ".HE";
+  return s;
+}
+
+function parseManual(text) {
+  const positions = [];
+  for (const line of text.split(/\n/)) {
+    const parts = line.trim().split(/[\s,;\t]+/).filter(Boolean);
+    if (!parts.length) continue;
+    const amount = parseFloat((parts[1] || "").replace("'", ""));
+    positions.push({etoroSymbol: parts[0], symbol: etoroToYahoo(parts[0]), name: "", value: isNaN(amount) ? 1 : amount});
+  }
+  const total = positions.reduce((a, p) => a + p.value, 0);
+  return {source: "manuell", updated: new Date().toISOString(), totalValue: total, positions};
+}
+
+function loadManual() {
+  try { const t = localStorage.getItem(PF_KEY); if (t) { $("pfInput").value = t; return parseManual(t); } } catch (e) {}
+  return null;
+}
+
+function ampel(pos) {
+  if (!pos.stock) return "x";
+  const results = pos.checks.filter(c => c !== null);
+  if (!results.length) return "x";
+  const share = results.filter(Boolean).length / pos.checks.length;
+  if (share === 1) return "g";
+  return share >= 0.5 ? "y" : "r";
+}
+
+function evaluatePortfolio() {
+  if (!PORTFOLIO) return [];
+  const bySym = new Map(DATA.map(s => [s.symbol, s]));
+  const active = FILTERS.filter(f => state.active[f.key]);
+  const total = PORTFOLIO.positions.reduce((a, p) => a + (p.value || 0), 0) || 1;
+  const rows = PORTFOLIO.positions.map(p => {
+    const stock = bySym.get(p.symbol) || bySym.get(p.symbol.replace(".", "-")) || null;
+    return {...p, stock, weight: (p.value || 0) / total, checks: stock ? active.map(f => filterResult(stock, f)) : []};
+  });
+  const stocks = rows.filter(r => r.stock).map(r => r.stock);
+  computeScores(stocks, DATA, "_pfScore");
+  for (const r of rows) { r.score = r.stock ? r.stock._pfScore : null; r.light = ampel(r); }
+  rows.sort((a, b) => b.value - a.value);
+  return {rows, active, total};
+}
+
+function bars(groups, total) {
+  const list = [...groups.entries()].sort((a, b) => b[1] - a[1]);
+  return list.map(([k, v]) => `<div class="bar"><div><span>${esc(k)}</span><span>${(v / total * 100).toFixed(0)}%</span></div><i style="width:${(v / total * 100).toFixed(1)}%"></i></div>`).join("");
+}
+
+function renderPortfolio() {
+  if (!PORTFOLIO || !PORTFOLIO.positions.length) {
+    $("pfCards").innerHTML = "";
+    $("pfHead").innerHTML = "";
+    $("pfBody").innerHTML = `<tr><td class="empty">Noch kein Portfolio. Gib rechts deine Positionen ein${PRIVATE_KEY ? "" : " oder entsperre die Seite mit deinem Passwort"}.</td></tr>`;
+    $("pfSectors").innerHTML = $("pfCountries").innerHTML = '<p class="sub">–</p>';
+    return;
+  }
+  const {rows, active, total} = evaluatePortfolio();
+  const rated = rows.filter(r => r.score != null);
+  const ratedValue = rated.reduce((a, r) => a + r.value, 0);
+  const wScore = ratedValue ? Math.round(rated.reduce((a, r) => a + r.score * r.value, 0) / ratedValue) : null;
+  const green = rows.filter(r => r.light === "g").reduce((a, r) => a + r.value, 0);
+  const unrated = rows.filter(r => !r.stock);
+  const cur = PORTFOLIO.currency || "USD";
+  const money = v => v.toLocaleString("de-CH", {maximumFractionDigits: 0});
+  const updated = PORTFOLIO.updated ? new Date(PORTFOLIO.updated).toLocaleDateString("de-CH") : "";
+  $("pfCards").innerHTML = `
+    <div class="card"><span>Wert der Positionen</span><b>${money(total)} ${esc(cur)}</b><small>${PORTFOLIO.source === "etoro" ? "eToro, Stand " + esc(updated) : "manuell eingegeben"}</small></div>
+    <div class="card"><span>Gewichteter Score</span><b>${wScore ?? "–"}</b><small>0–100, im Vergleich zu allen ${DATA.length} Aktien</small></div>
+    <div class="card"><span>Erfüllt alle Filter</span><b>${(green / total * 100).toFixed(0)}%</b><small>Anteil am Wert, ${rows.filter(r => r.light === "g").length} Positionen</small></div>
+    <div class="card"><span>Nicht bewertbar</span><b>${unrated.length}</b><small>${(unrated.reduce((a, r) => a + r.value, 0) / total * 100).toFixed(0)}% des Werts (ETF, Krypto, Index)</small></div>`;
+
+  $("pfHead").innerHTML = `<tr><th>Ampel</th><th>Position</th><th>Anteil</th><th>Score</th><th>G/V</th>${active.map(f => `<th title="${esc(f.help)}">${esc(f.label)}</th>`).join("")}</tr>`;
+  $("pfBody").innerHTML = rows.map(r => {
+    const name = r.stock ? r.stock.name : (r.name || "");
+    const pnl = r.pnlPercent != null ? fmt(r.pnlPercent / 100, "pct") : '<span class="na">–</span>';
+    const sc = r.score == null ? '<span class="na">–</span>' : `<span class="score" style="background:hsl(${Math.round(r.score * 1.3)},55%,${92 - r.score * .12}%)">${r.score}</span>`;
+    const checks = r.stock ? r.checks.map((c, i) => {
+      const f = active[i], v = val(r.stock, f.key);
+      const shown = f.op === "bool" ? "" : " " + fmt(v, f.unit === "%" ? "pct" : "x").replace(/<[^>]+>/g, "");
+      return `<td><span class="chk ${c === null ? "" : c ? "y" : "n"}">${c === null ? '<span class="na">–</span>' : c ? "✓" : "✗"}</span><small style="color:var(--muted)">${c === null ? "" : esc(shown)}</small></td>`;
+    }).join("") : `<td colspan="${active.length}" style="text-align:left;color:var(--muted);font-family:Inter">Nicht im Datensatz: ETF, Krypto, Index oder unbekanntes Kürzel</td>`;
+    return `<tr class="${r.stock ? "pfrow" : ""}" ${r.stock ? `data-pf="${esc(r.stock.symbol)}"` : ""}>
+      <td><span class="dot ${r.light}"></span></td>
+      <td class="name"><b>${esc(r.etoroSymbol || r.symbol)}</b><small>${esc(name)}</small></td>
+      <td>${(r.weight * 100).toFixed(1)}%</td><td>${sc}</td><td>${pnl}</td>${checks}</tr>`;
+  }).join("");
+
+  const sectors = new Map(), countries = new Map();
+  for (const r of rows) {
+    const sk = r.stock ? r.stock.sector : "Nicht bewertbar", ck = r.stock ? (r.stock.country || "Unbekannt") : "Nicht bewertbar";
+    sectors.set(sk, (sectors.get(sk) || 0) + r.value);
+    countries.set(ck, (countries.get(ck) || 0) + r.value);
+  }
+  $("pfSectors").innerHTML = bars(sectors, total);
+  $("pfCountries").innerHTML = bars(countries, total);
+}
+
+function setView(v) {
+  view = v;
+  document.querySelectorAll(".tab").forEach(t => t.classList.toggle("on", t.dataset.view === v));
+  $("screenerView").hidden = v !== "screener";
+  $("portfolioView").hidden = v !== "portfolio";
+  if (v === "portfolio") renderPortfolio();
+}
+
+document.querySelectorAll(".tab").forEach(t => t.addEventListener("click", () => setView(t.dataset.view)));
+$("pfSave").addEventListener("click", () => {
+  const text = $("pfInput").value;
+  try { localStorage.setItem(PF_KEY, text); } catch (e) {}
+  PORTFOLIO = parseManual(text);
+  $("pfMsg").textContent = `${PORTFOLIO.positions.length} Positionen übernommen.`;
+  renderPortfolio();
+});
+$("pfClear").addEventListener("click", () => {
+  $("pfInput").value = "";
+  try { localStorage.removeItem(PF_KEY); } catch (e) {}
+  PORTFOLIO = null; $("pfMsg").textContent = ""; renderPortfolio();
+});
+document.addEventListener("click", e => {
+  const t = e.target.closest("[data-pf]");
+  if (t) { setView("screener"); state.search = t.dataset.pf; $("search").value = t.dataset.pf; state.open = t.dataset.pf;
+    state.markets = [...MARKETS]; state.sectors = null; renderChips(); renderTable(); }
+});
+
+// ---------- Passwort und Entschlüsselung ----------
+const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+
+async function unlock(password, keyInfo) {
+  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveKey"]);
+  const kek = await crypto.subtle.deriveKey({name: "PBKDF2", salt: unb64(keyInfo.kdf.salt), iterations: keyInfo.kdf.iterations, hash: "SHA-256"},
+    base, {name: "AES-GCM", length: 256}, false, ["decrypt"]);
+  const pkcs8 = await crypto.subtle.decrypt({name: "AES-GCM", iv: unb64(keyInfo.iv)}, kek, unb64(keyInfo.wrappedPrivateKey));
+  return crypto.subtle.importKey("pkcs8", pkcs8, {name: "RSA-OAEP", hash: "SHA-256"}, false, ["decrypt"]);
+}
+
+async function loadEncryptedPortfolio() {
+  try {
+    const res = await fetch("data/portfolio.enc.json", {cache: "no-cache"});
+    if (!res.ok) return null;
+    const enc = await res.json();
+    const aesRaw = await crypto.subtle.decrypt({name: "RSA-OAEP"}, PRIVATE_KEY, unb64(enc.wrappedKey));
+    const aes = await crypto.subtle.importKey("raw", aesRaw, "AES-GCM", false, ["decrypt"]);
+    const plain = await crypto.subtle.decrypt({name: "AES-GCM", iv: unb64(enc.iv)}, aes, unb64(enc.ciphertext));
+    const pf = JSON.parse(new TextDecoder().decode(plain));
+    pf.source = "etoro";
+    return pf;
+  } catch (e) { console.warn("Portfolio konnte nicht entschlüsselt werden", e); return null; }
+}
+
+async function gate() {
+  let keyInfo = null;
+  try { const r = await fetch("data/key.json", {cache: "no-cache"}); if (r.ok) keyInfo = await r.json(); } catch (e) {}
+  if (!keyInfo) return; // noch kein Passwort eingerichtet
+  document.body.classList.add("locked");
+  $("gate").hidden = false;
+  const tryPw = async pw => {
+    try { PRIVATE_KEY = await unlock(pw, keyInfo); return true; } catch (e) { return false; }
+  };
+  let saved = null;
+  try { saved = sessionStorage.getItem("gs-pw"); } catch (e) {}
+  if (saved && await tryPw(saved)) return finish();
+  $("gatePw").focus();
+  await new Promise(resolve => {
+    $("gateForm").addEventListener("submit", async e => {
+      e.preventDefault();
+      $("gateBtn").textContent = "Prüfe …"; $("gateErr").textContent = "";
+      const pw = $("gatePw").value;
+      if (await tryPw(pw)) {
+        try { sessionStorage.setItem("gs-pw", pw); } catch (e) {}
+        resolve();
+      } else {
+        $("gateErr").textContent = "Falsches Passwort.";
+        $("gateBtn").textContent = "Entsperren";
+      }
+    });
+  });
+  return finish();
+  function finish() {
+    $("gate").hidden = true;
+    document.body.classList.remove("locked");
+  }
+}
+
+(async function init() {
+  await gate();
+  if (!load()) applyPreset(state.preset);
+  for (const f of FILTERS) if (!(f.key in state.values)) state.values[f.key] = defaultValue(f);
+  try {
+    const res = await fetch("data/stocks.json", {cache: "no-cache"});
+    if (!res.ok) throw new Error(res.status);
+    const json = await res.json();
+    DATA = json.stocks || []; CAT_RANKS = null;
+    ALL_SECTORS = [...new Set(DATA.map(s => s.sector))].sort((a, b) => a.localeCompare(b, "de"));
+    const d = new Date(json.updated);
+    $("meta").textContent = `${DATA.length} Aktien · Stand ${d.toLocaleString("de-CH", {dateStyle: "medium", timeStyle: "short"})}`;
+  } catch (e) {
+    $("meta").textContent = "Noch keine Daten";
+    $("tbody").innerHTML = `<tr><td colspan="${COLUMNS.length}" class="empty">Die Daten werden gerade zum ersten Mal geladen. Das dauert etwa 30 Minuten. Danach diese Seite neu laden.</td></tr>`;
+    renderPresets(); renderChips(); renderFilters(); renderHead();
+    return;
+  }
+  renderAll();
+  PORTFOLIO = (PRIVATE_KEY && await loadEncryptedPortfolio()) || loadManual();
+  if (location.hash === "#portfolio") setView("portfolio");
+})();
+</script>
+</body>
+</html>

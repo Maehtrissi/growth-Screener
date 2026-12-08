@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Passwort einrichten · Growth-Screener</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{font-family:Inter,system-ui,sans-serif;background:#f4f6f5;color:#0f1f1c;margin:0;display:flex;justify-content:center;padding:48px 16px}
+.card{background:#fff;border:1px solid #e1e7e5;border-radius:12px;padding:28px;max-width:520px;width:100%}
+h1{font-size:20px;margin:0 0 6px}
+p{color:#5b6b67;line-height:1.5;margin:0 0 16px}
+label{display:block;font-size:13px;font-weight:500;margin:12px 0 4px}
+input,textarea{width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid #e1e7e5;border-radius:8px;font:inherit}
+textarea{font-family:ui-monospace,monospace;font-size:12px;height:140px}
+button{margin-top:16px;background:#00685f;color:#fff;border:0;border-radius:8px;padding:9px 16px;font:inherit;cursor:pointer}
+button.ghost{background:#fff;color:#00685f;border:1px solid #00685f}
+.err{color:#b4372f;font-size:13px;margin-top:8px}
+.ok{color:#0b7a4b;font-size:13px}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Passwort einrichten</h1>
+  <p>Wähle ein langes Passwort, mindestens 12 Zeichen. Es verlässt diesen Browser nie. Daraus entsteht ein Schlüssel, mit dem nur du dein Portfolio entschlüsseln kannst.</p>
+  <label for="pw1">Passwort</label>
+  <input id="pw1" type="password" autocomplete="new-password">
+  <label for="pw2">Passwort wiederholen</label>
+  <input id="pw2" type="password" autocomplete="new-password">
+  <div class="err" id="err"></div>
+  <button id="go">Schlüssel erzeugen</button>
+
+  <div id="out" hidden>
+    <label for="blob">Dein Schlüssel (ohne Passwort wertlos)</label>
+    <textarea id="blob" readonly></textarea>
+    <button class="ghost" id="copy">Kopieren</button> <span class="ok" id="copied"></span>
+    <p style="margin-top:16px">Schick diesen Text Claude im Chat. Claude legt ihn ins Repo, danach ist die Seite mit deinem Passwort geschützt. Merke dir das Passwort gut, es lässt sich nicht wiederherstellen.</p>
+  </div>
+</div>
+<script>
+const enc = new TextEncoder();
+const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf)));
+const ITER = 600000;
+
+document.getElementById("go").addEventListener("click", async () => {
+  const err = document.getElementById("err");
+  const pw = document.getElementById("pw1").value, pw2 = document.getElementById("pw2").value;
+  err.textContent = "";
+  if (pw.length < 12) { err.textContent = "Das Passwort braucht mindestens 12 Zeichen."; return; }
+  if (pw !== pw2) { err.textContent = "Die Passwörter stimmen nicht überein."; return; }
+  const btn = document.getElementById("go"); btn.disabled = true; btn.textContent = "Wird erzeugt …";
+  try {
+    const pair = await crypto.subtle.generateKey(
+      {name: "RSA-OAEP", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256"},
+      true, ["encrypt", "decrypt"]);
+    const pub = await crypto.subtle.exportKey("jwk", pair.publicKey);
+    const priv = await crypto.subtle.exportKey("pkcs8", pair.privateKey);
+    const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+    const base = await crypto.subtle.importKey("raw", enc.encode(pw), "PBKDF2", false, ["deriveKey"]);
+    const kek = await crypto.subtle.deriveKey({name: "PBKDF2", salt, iterations: ITER, hash: "SHA-256"},
+      base, {name: "AES-GCM", length: 256}, false, ["encrypt"]);
+    const wrapped = await crypto.subtle.encrypt({name: "AES-GCM", iv}, kek, priv);
+    const blob = {v: 1, kdf: {name: "PBKDF2-SHA256", iterations: ITER, salt: b64(salt)},
+      iv: b64(iv), wrappedPrivateKey: b64(wrapped), publicKey: pub};
+    document.getElementById("blob").value = JSON.stringify(blob);
+    document.getElementById("out").hidden = false;
+    document.getElementById("pw1").value = document.getElementById("pw2").value = "";
+  } catch (e) {
+    err.textContent = "Fehler: " + e.message;
+  }
+  btn.disabled = false; btn.textContent = "Schlüssel erzeugen";
+});
+document.getElementById("copy").addEventListener("click", async () => {
+  const t = document.getElementById("blob");
+  try { await navigator.clipboard.writeText(t.value); } catch (e) { t.select(); document.execCommand("copy"); }
+  document.getElementById("copied").textContent = "Kopiert";
+});
+</script>
+</body>
+</html>
