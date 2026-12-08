@@ -98,6 +98,22 @@ tr.detail td{background:#fbfcfc;font-family:Inter,sans-serif;white-space:normal;
 .tbadge.full{background:var(--c);color:#fff;border-color:var(--c)}
 .tbadge.none{color:var(--muted);border-style:dashed}
 .tbadge.warn{color:#9a5b00;border-color:#e0a100;background:#fff7e0}
+.fair{display:inline-block;font-size:12px;padding:2px 8px;border-radius:999px;font-weight:500}
+.fair.under{background:#e3f5ea;color:#0b7a4b}.fair.mid{background:#fdf3d7;color:#8a6100}.fair.over{background:#fbe5e3;color:#b4372f}
+.fair.big{font-size:14px;padding:4px 12px}
+.fairpct{font-family:var(--mono);color:var(--muted)}
+.fairhead{display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:13px;margin-bottom:10px}
+.fairscale{position:relative;height:34px;margin:6px 8px 26px;border-bottom:2px solid var(--line)}
+.fairscale .band{position:absolute;bottom:-2px;height:14px;background:#cfe9dc;border-radius:4px 4px 0 0}
+.fairscale .mdot,.fairscale .tdot{position:absolute;bottom:2px;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:var(--accent)}
+.fairscale .mdot.off{background:#c5cdca}.fairscale .tdot{background:#fff;border:2px solid #8a5cd1}
+.fairscale .pmark{position:absolute;bottom:-8px;width:2px;height:40px;background:var(--ink)}
+.fairscale .pmark span{position:absolute;top:42px;left:-14px;font-size:11px;font-weight:600}
+.fairlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px 18px;margin-bottom:6px}
+.fairlist>div{border-top:1px solid var(--line);padding:7px 0}
+.fairlist>div>div{display:flex;justify-content:space-between;gap:8px;font-size:13px}.fairlist b{font-family:var(--mono);font-weight:500}
+.fairlist p{margin:2px 0 0;color:var(--muted);font-size:12px;line-height:1.4}
+.fairlist .off{opacity:.55}.fairlist .ref span{color:#8a5cd1}
 .links{margin-top:14px;display:flex;gap:14px}
 .links a{color:var(--accent)}
 .empty{padding:40px;text-align:center;color:var(--muted)}
@@ -230,6 +246,7 @@ const derived = {
   },
   accel: s => (s.revGrowthQ == null || s.revCagr == null) ? null : s.revGrowthQ - s.revCagr,
   mcapMax: s => s.marketCapUsd == null ? null : s.marketCapUsd / 1e9,
+  fairUpside: s => { const f = fairValue(s); return f.ok ? f.upside : null; },
 };
 const val = (s, key) => derived[key] ? derived[key](s) : s[key];
 
@@ -243,6 +260,7 @@ const FILTERS = [
   {group:"Qualität", key:"roe", label:"Eigenkapitalrendite (ROE)", op:"min", unit:"%", help:"Gewinn im Verhältnis zum Eigenkapital (Ersatz für ROIC)"},
   {group:"Qualität", key:"fcfPositive", label:"Free Cashflow positiv", op:"bool", help:"Die Firma erwirtschaftet mehr Geld, als sie ausgibt"},
   {group:"Bewertung", key:"peg", label:"PEG-Ratio", op:"max", unit:"x", help:"KGV geteilt durch Gewinnwachstum. Unter 2 gilt als vernünftig"},
+  {group:"Bewertung", key:"fairUpside", label:"Abstand zum fairen Wert", op:"min", unit:"%", help:"Wie viel Prozent der faire Wert über dem Kurs liegt. 15 % oder mehr gilt als unterbewertet"},
   {group:"Bewertung", key:"forwardPe", label:"KGV (erwartet)", op:"max", unit:"x", help:"Kurs geteilt durch den erwarteten Gewinn"},
   {group:"Bewertung", key:"evSales", label:"EV/Umsatz", op:"max", unit:"x", help:"Unternehmenswert geteilt durch Umsatz"},
   {group:"Sicherheit", key:"netDebtEbitda", label:"Nettoschulden / EBITDA", op:"max", unit:"x", help:"Wie viele Jahre Gewinn nötig sind, um die Schulden zu tilgen. Negativ = mehr Cash als Schulden"},
@@ -267,6 +285,7 @@ const PRESETS = {
   "Momentum":             {_minCap:2, _score:"growth", revGrowthQ:10, vsMa200:5, perf1y:20, accel:0},
   "Dividende":            {_minCap:2, _score:"dividend", divYield:3, payoutRatio:75, fcfPositive:true, netDebtEbitda:3, roe:10},
   "Dividende + Wachstum": {_minCap:2, _score:"dividend", divYield:1.5, payoutRatio:60, revCagr:5, roe:15, fcfPositive:true},
+  "Unterbewertet":        {_minCap:1, _score:"value", fairUpside:15, fcfPositive:true, netDebtEbitda:3},
   "Value":                {_minCap:1, _score:"value", forwardPe:15, evSales:3, roe:10, fcfPositive:true, netDebtEbitda:2},
   "Defensiv":             {_minCap:5, _score:"dividend", beta:0.8, divYield:2, netDebtEbitda:2.5, fcfPositive:true},
   "Alle":                 {_minCap:0, _score:"growth"},
@@ -280,6 +299,7 @@ const PRESET_HELP = {
   "Momentum": "Aktien, die gerade stark laufen und schneller wachsen",
   "Dividende": "Hohe, nachhaltige Dividende aus echtem Cashflow",
   "Dividende + Wachstum": "Moderate Dividende, dafür wachsende Firmen",
+  "Unterbewertet": "Kurs mindestens 15 % unter dem fairen Wert, mit positivem Cashflow",
   "Value": "Günstig bewertet, aber profitabel",
   "Defensiv": "Ruhige Aktien mit Dividende für schwierige Börsenphasen",
   "Alle": "Keine Filter",
@@ -300,6 +320,7 @@ const COLUMNS = [
   {key:"grossMargin", label:"Bruttomarge", fmt:"pct"},
   {key:"rule40", label:"Rule 40", fmt:"pct"},
   {key:"roe", label:"ROE", fmt:"pct"},
+  {key:"fairUpside", label:"Fairer Wert", fmt:"fair"},
   {key:"peg", label:"PEG", fmt:"x"},
   {key:"forwardPe", label:"KGV erw.", fmt:"x"},
   {key:"netDebtEbitda", label:"Schulden/EBITDA", fmt:"x"},
@@ -359,7 +380,7 @@ function applyPreset(name) {
 }
 function defaultValue(f) {
   if (f.op === "bool") return true;
-  return {revGrowthQ:20,revCagr:15,epsGrowthQ:20,accel:0,grossMargin:40,rule40:40,roe:15,peg:2,forwardPe:40,evSales:15,netDebtEbitda:2,vsMa200:0,perf1y:0,analystUpside:0,insiders:5,mcapMax:10,divYield:3,payoutRatio:75,divYield5y:2,beta:1}[f.key] ?? 0;
+  return {revGrowthQ:20,revCagr:15,epsGrowthQ:20,accel:0,grossMargin:40,rule40:40,roe:15,peg:2,forwardPe:40,evSales:15,netDebtEbitda:2,vsMa200:0,perf1y:0,analystUpside:0,insiders:5,fairUpside:15,mcapMax:10,divYield:3,payoutRatio:75,divYield5y:2,beta:1}[f.key] ?? 0;
 }
 
 function save() {
@@ -491,6 +512,7 @@ function renderTable() {
         const bg = `hsl(${Math.round(v * 1.3)},55%,${92 - v * .12}%)`;
         return `<td><span class="score" style="background:${bg}">${v}</span></td>`;
       }
+      if (c.fmt === "fair") return `<td style="font-family:Inter">${fairCell(r)}</td>`;
       if (c.fmt === "name") return `<td class="name"><b>${esc(r.symbol)}</b><small>${esc(r.name)}</small></td>`;
       return `<td>${fmt(val(r, c.key), c.fmt, r)}</td>`;
     }).join("");
@@ -572,6 +594,123 @@ $("csv").addEventListener("click", () => {
 });
 
 
+
+
+// ---------- Fairer Wert ----------
+// Alle Methoden als Verhältnis zum Kurs gerechnet (keine Währungsprobleme).
+let FAIR_CACHE = new Map(), PEER_PE = null;
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+function median(arr) { const a = [...arr].sort((x, y) => x - y); const n = a.length; return n ? (n % 2 ? a[(n - 1) / 2] : (a[n / 2 - 1] + a[n / 2]) / 2) : null; }
+
+function peerPe(s) {
+  if (!PEER_PE) {
+    const ind = new Map(), sec = new Map();
+    for (const x of DATA) {
+      if (!(x.forwardPe > 0 && x.forwardPe < 100)) continue;
+      (ind.get(x.industry) || ind.set(x.industry, []).get(x.industry)).push(x.forwardPe);
+      (sec.get(x.sector) || sec.set(x.sector, []).get(x.sector)).push(x.forwardPe);
+    }
+    PEER_PE = {ind, sec};
+  }
+  const i = PEER_PE.ind.get(s.industry);
+  if (i && i.length >= 6) return {pe: median(i), group: s.industry, n: i.length};
+  const c = PEER_PE.sec.get(s.sector);
+  if (c && c.length >= 6) return {pe: median(c), group: s.sector, n: c.length};
+  return null;
+}
+function isCyclical(s) { return s.revGrowthQ != null && s.revCagr != null && s.revGrowthQ >= 0.3 && s.revCagr < 0.08; }
+
+function fairValue(s) {
+  if (FAIR_CACHE.has(s.symbol)) return FAIR_CACHE.get(s.symbol);
+  const res = computeFair(s);
+  FAIR_CACHE.set(s.symbol, res);
+  return res;
+}
+
+function computeFair(s) {
+  const price = s.price;
+  if (!price) return {ok: false, reason: "kein Kurs"};
+  const cyclical = isCyclical(s);
+  const growthStock = (s.revCagr ?? 0) >= 0.10;
+  const methods = [];
+
+  const peer = peerPe(s);
+  if (peer && s.forwardPe > 0) {
+    methods.push({key: "peer", label: "Branchenvergleich (KGV)", value: price * peer.pe / s.forwardPe, weight: 1,
+      text: `Vergleichbare Firmen (${peer.group}, ${peer.n} Stück) kosten im Mittel das ${n1(peer.pe)}-fache des erwarteten Gewinns, diese Aktie das ${n1(s.forwardPe)}-fache.`});
+  }
+  if (s.fcfYield > 0) {
+    const r = clamp(0.045 + (s.beta ?? 1) * 0.05, 0.07, 0.12);
+    let g = clamp(s.revCagr ?? s.revGrowthQ ?? 0.04, -0.03, 0.20);
+    if (cyclical) g = Math.min(g, 0.03);
+    const gt = 0.025;
+    let fcf = 1, pv = 0;
+    for (let t = 1; t <= 10; t++) {
+      const gy = t <= 5 ? g : g + (gt - g) * (t - 5) / 5;
+      fcf *= 1 + gy;
+      pv += fcf / Math.pow(1 + r, t);
+    }
+    pv += fcf * (1 + gt) / (r - gt) / Math.pow(1 + r, 10);
+    methods.push({key: "dcf", label: "Cashflow-Modell (DCF)", value: price * s.fcfYield * pv, weight: 1,
+      text: `Freier Cashflow wächst 5 Jahre um ${n1(g * 100)} % pro Jahr, danach langsamer bis 2.5 %. Abgezinst mit ${n1(r * 100)} % pro Jahr (höher bei stärker schwankenden Aktien).`});
+  }
+  if (s.pe > 0 && s.priceToBook > 0) {
+    methods.push({key: "graham", label: "Graham-Zahl", value: price * Math.sqrt(22.5 / (s.pe * s.priceToBook)), weight: growthStock ? 0.3 : 1,
+      text: "Klassische Value-Formel aus Gewinn und Buchwert pro Aktie. Eher vorsichtig, unterschätzt Wachstumsfirmen."});
+  }
+  if (s.pe > 0) {
+    const epsNext = s.forwardPe > 0 ? s.pe / s.forwardPe - 1 : null;
+    const parts = [s.revCagr, epsNext].filter(v => v != null);
+    const g = parts.length ? parts.reduce((a, b) => a + b, 0) / parts.length : null;
+    if (g != null && g >= 0.05 && !cyclical) {
+      const fairPe = clamp(g * 100, 8, 30);
+      methods.push({key: "lynch", label: "Lynch-Regel (Wachstum)", value: price * fairPe / s.pe, weight: growthStock ? 1 : 0.5,
+        text: `Bei ${n1(g * 100)} % Wachstum ist ein KGV von etwa ${n1(fairPe)} fair. Heute zahlt man das ${n1(s.pe)}-fache.`});
+    }
+  }
+  if (!methods.length) return {ok: false, reason: s.pe == null && !(s.fcfYield > 0) ? "keine Gewinne, nicht bewertbar" : "zu wenig Daten", cyclical};
+
+  const m = median(methods.map(x => x.value));
+  const used = methods.filter(x => x.value > 0 && x.value <= 3 * m && x.value >= m / 3);
+  if (used.length < 2) return {ok: false, reason: "zu wenig Methoden", methods, cyclical};
+  const tw = used.reduce((a, x) => a + x.weight, 0);
+  const mid = used.reduce((a, x) => a + x.value * x.weight, 0) / tw;
+  const low = mid * 0.85, high = mid * 1.15;
+  const status = price < low ? "under" : price > high ? "over" : "mid";
+  return {ok: true, mid, low, high, price, upside: mid / price - 1, status, methods, used: new Set(used.map(x => x.key)), cyclical};
+}
+const FAIR_LABEL = {under: "Unterbewertet", mid: "Fair bewertet", over: "Überbewertet"};
+
+function fairCell(s) {
+  const f = fairValue(s);
+  if (!f.ok) return '<span class="na">–</span>';
+  const up = f.upside * 100;
+  return `<span class="fair ${f.status}" title="Fairer Wert ${n1(f.low)}–${n1(f.high)} (Mitte ${n1(f.mid)})">${FAIR_LABEL[f.status]}</span><small class="fairpct"> ${up > 0 ? "+" : ""}${n0(up)}%</small>${f.cyclical ? '<small title="Zykliker: Bewertung mit Vorsicht" style="color:#9a5b00"> ⚠</small>' : ""}`;
+}
+
+function fairSection(s) {
+  const f = fairValue(s);
+  const cur = esc(s.priceCurrency || "");
+  if (!f.ok) return `<h4>Fairer Wert</h4><p class="sub">Nicht berechenbar: ${esc(f.reason)}.</p>`;
+  const vals = [f.low, f.high, f.price, ...f.methods.map(m => m.value), s.targetPrice].filter(v => v > 0);
+  const lo = Math.min(...vals) * 0.9, hi = Math.max(...vals) * 1.05;
+  const pos = v => clamp((v - lo) / (hi - lo) * 100, 0, 100);
+  const up = f.upside * 100;
+  return `<h4>Fairer Wert</h4>
+    <div class="fairhead"><span class="fair big ${f.status}">${FAIR_LABEL[f.status]}</span>
+      <span>Fairer Wert <b>${n1(f.low)}–${n1(f.high)} ${cur}</b> (Mitte ${n1(f.mid)}) · Kurs <b>${n1(f.price)} ${cur}</b> ·
+      ${up >= 0 ? `Potenzial bis zur Mitte <b class="pos">+${n0(up)}%</b>` : `Kurs liegt <b class="neg">${n0(-up)}%</b> über der Mitte`}</span></div>
+    <div class="fairscale">
+      <div class="band" style="left:${pos(f.low)}%;width:${pos(f.high) - pos(f.low)}%"></div>
+      ${f.methods.map(m => `<i class="mdot ${f.used.has(m.key) ? "" : "off"}" style="left:${pos(m.value)}%" title="${esc(m.label)}: ${n1(m.value)}"></i>`).join("")}
+      ${s.targetPrice ? `<i class="tdot" style="left:${pos(s.targetPrice)}%" title="Analysten-Kursziel: ${n1(s.targetPrice)}"></i>` : ""}
+      <div class="pmark" style="left:${pos(f.price)}%"><span>Kurs</span></div>
+    </div>
+    <div class="fairlist">${f.methods.map(m => `<div class="${f.used.has(m.key) ? "" : "off"}"><div><span>${esc(m.label)}</span><b>${n1(m.value)} ${cur}</b></div><p>${esc(m.text)}${f.used.has(m.key) ? "" : " Weicht stark von den anderen Methoden ab und wird nicht mitgezählt."}</p></div>`).join("")}
+      ${s.targetPrice ? `<div class="ref"><div><span>Kursziel der Analysten (nur zum Vergleich)</span><b>${n1(s.targetPrice)} ${cur}</b></div><p>Durchschnitt der Bankanalysten. Oft eher zu optimistisch.</p></div>` : ""}
+    </div>
+    <p class="sub">Unterbewertet heisst: Kurs mehr als 15 % unter dem fairen Wert. Viele Investoren kaufen erst mit 20–30 % Sicherheitsmarge.${f.cyclical ? " <b style='color:#9a5b00'>⚠ Zykliker:</b> Die Gewinne sind gerade aussergewöhnlich hoch, deshalb wirkt die Aktie billiger, als sie ist. Beim Cashflow-Modell ist das Wachstum auf 3 % begrenzt." : ""} Keine Anlageempfehlung.</p>`;
+}
 
 // ---------- Aktien-Profil mit Teil-Scores ----------
 const CATS = [
@@ -706,6 +845,7 @@ function renderProfile(s) {
         <div class="tiles">${tiles.map(([l, v, t, extra]) => `<div class="tile"><span>${esc(l)}</span><b>${esc(v)}</b>${extra}<small>${esc(t)}</small></div>`).join("")}</div>
       </div>
     </div>
+    ${fairSection(s)}
     <h4>Die wichtigsten Zahlen, einfach erklärt</h4>
     <div class="egrid">${groups.map(g => `<div class="ecol"><h5>${esc(g)}</h5>${ex.filter(x => x.cat === g).map(x =>
       `<div class="eitem"><div><span>${esc(x.label)}</span><b>${esc(x.value)}</b></div><p>${esc(x.text)}</p></div>`).join("")}</div>`).join("")}</div>
@@ -723,7 +863,7 @@ const TYPES = [
   {label: "Small-Cap", presets: ["Small-Cap Growth", "Small-Cap Qualität"], color: "#3c7dd9"},
   {label: "Momentum", presets: ["Momentum"], color: "#8a5cd1"},
   {label: "Dividende", presets: ["Dividende", "Dividende + Wachstum"], color: "#c98a12"},
-  {label: "Value", presets: ["Value"], color: "#a3562b"},
+  {label: "Value", presets: ["Value", "Unterbewertet"], color: "#a3562b"},
   {label: "Defensiv", presets: ["Defensiv"], color: "#5f6b68"},
 ];
 const FILTER_BY_KEY = Object.fromEntries(FILTERS.map(f => [f.key, f]));
@@ -848,7 +988,7 @@ function renderPortfolio() {
     <div class="card"><span>Erfüllt alle Filter</span><b>${(green / total * 100).toFixed(0)}%</b><small>Anteil am Wert, ${rows.filter(r => r.light === "g").length} Positionen</small></div>
     <div class="card"><span>Nicht bewertbar</span><b>${unrated.length}</b><small>${(unrated.reduce((a, r) => a + r.value, 0) / total * 100).toFixed(0)}% des Werts (ETF, Krypto, Index)</small></div>`;
 
-  $("pfHead").innerHTML = `<tr><th>Ampel</th><th>Position</th><th>Anteil</th><th>Score</th><th>G/V</th><th style="text-align:left">Passt zu</th>${active.map(f => `<th title="${esc(f.help)}">${esc(f.label)}</th>`).join("")}</tr>`;
+  $("pfHead").innerHTML = `<tr><th>Ampel</th><th>Position</th><th>Anteil</th><th>Score</th><th>G/V</th><th style="text-align:left">Fairer Wert</th><th style="text-align:left">Passt zu</th>${active.map(f => `<th title="${esc(f.help)}">${esc(f.label)}</th>`).join("")}</tr>`;
   $("pfBody").innerHTML = rows.map(r => {
     const name = r.stock ? r.stock.name : (r.name || "");
     const pnl = r.pnlPercent != null ? fmt(r.pnlPercent / 100, "pct") : '<span class="na">–</span>';
@@ -862,6 +1002,7 @@ function renderPortfolio() {
       <td><span class="dot ${r.light}"></span></td>
       <td class="name"><b>${esc(r.etoroSymbol || r.symbol)}</b><small>${esc(name)}</small></td>
       <td>${(r.weight * 100).toFixed(1)}%</td><td>${sc}</td><td>${pnl}</td>
+      <td style="text-align:left;font-family:Inter;white-space:nowrap">${r.stock ? fairCell(r.stock) : '<span class="na">–</span>'}</td>
       <td style="text-align:left;font-family:Inter;white-space:normal;min-width:270px">${r.stock ? typeBadges(r.stock) : '<span class="tbadge none">nicht bewertbar</span>'}</td>${checks}</tr>`;
   }).join("");
 
@@ -975,7 +1116,7 @@ async function gate() {
     const res = await fetch("data/stocks.json", {cache: "no-cache"});
     if (!res.ok) throw new Error(res.status);
     const json = await res.json();
-    DATA = json.stocks || []; CAT_RANKS = null;
+    DATA = json.stocks || []; CAT_RANKS = null; FAIR_CACHE = new Map(); PEER_PE = null;
     ALL_SECTORS = [...new Set(DATA.map(s => s.sector))].sort((a, b) => a.localeCompare(b, "de"));
     const d = new Date(json.updated);
     $("meta").textContent = `${DATA.length} Aktien · Stand ${d.toLocaleString("de-CH", {dateStyle: "medium", timeStyle: "short"})}`;

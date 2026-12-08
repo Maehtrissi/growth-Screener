@@ -198,6 +198,10 @@ def fetch_one(symbol, indices):
         "runwayMonths": (cash / -fcf * 12) if (cash and fcf is not None and fcf < 0) else None,
         "shortFloat": num(info.get("shortPercentOfFloat")),
         "roa": num(info.get("returnOnAssets")),
+        "priceToBook": num(info.get("priceToBook")),
+        "targetPrice": target,
+        "_fcf": fcf,
+        "_finCurrency": info.get("financialCurrency") or main_currency,
         "_summary": summary[:700] + ("…" if len(summary) > 700 else ""),
     }
 
@@ -247,11 +251,19 @@ def main():
         retry = still
     failed += retry
 
-    rates = fx_rates({r["currency"] for r in rows})
+    rates = fx_rates({r["currency"] for r in rows} | {r["_finCurrency"] for r in rows})
     for r in rows:
         local = r.pop("_mcapLocal")
         rate = rates.get(r["currency"])
         r["marketCapUsd"] = local * rate if (local and rate) else None
+        # Free-Cashflow-Rendite: FCF (Berichtswährung) / Börsenwert, beides in USD
+        fcf, fin = r.pop("_fcf"), r.pop("_finCurrency")
+        fy = None
+        if fcf is not None and r["marketCapUsd"] and rates.get(fin):
+            fy = fcf * rates[fin] / r["marketCapUsd"]
+            if abs(fy) > 0.5:  # unplausibel, z. B. falsche Aktienzahl bei ADRs
+                fy = None
+        r["fcfYield"] = fy
 
     rows.sort(key=lambda r: r["marketCapUsd"] or 0, reverse=True)
     profiles = {r["symbol"]: r.pop("_summary") for r in rows}
