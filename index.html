@@ -652,7 +652,7 @@ function computeFair(s) {
     }
     pv += fcf * (1 + gt) / (r - gt) / Math.pow(1 + r, 10);
     methods.push({key: "dcf", label: "Cashflow-Modell (DCF)", value: price * s.fcfYield * pv, weight: 1,
-      text: `Freier Cashflow wächst 5 Jahre um ${n1(g * 100)} % pro Jahr, danach langsamer bis 2.5 %. Abgezinst mit ${n1(r * 100)} % pro Jahr (höher bei stärker schwankenden Aktien).`});
+      text: `Freier Cashflow ${g >= 0 ? "wächst" : "schrumpft"} 5 Jahre um ${n1(Math.abs(g) * 100)} % pro Jahr, danach ${g >= 0.025 ? "langsamer" : "Übergang"} bis 2.5 % Wachstum. Abgezinst mit ${n1(r * 100)} % pro Jahr (höher bei stärker schwankenden Aktien).`});
   }
   if (s.pe > 0 && s.priceToBook > 0) {
     methods.push({key: "graham", label: "Graham-Zahl", value: price * Math.sqrt(22.5 / (s.pe * s.priceToBook)), weight: growthStock ? 0.3 : 1,
